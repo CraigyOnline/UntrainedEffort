@@ -24,6 +24,20 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DEFAULT_REVIEW_DAY,
+  getWeeklyReviewDay,
+  REVIEW_DAY_NAMES,
+  setWeeklyReviewDay,
+  type ReviewDay,
+} from "@/lib/weeklySummary";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Download,
@@ -234,6 +248,18 @@ function SettingsPage() {
   function handleProgressionSuggestionsChange(checked: boolean) {
     setProgressionSuggestionsEnabledState(checked);
     setProgressionSuggestionsEnabled(checked);
+  }
+
+  // ── Weekly review day ────────────────────────────────────────────────
+  const [weeklyReviewDay, setWeeklyReviewDayState] = useState<ReviewDay>(DEFAULT_REVIEW_DAY);
+  useEffect(() => {
+    setWeeklyReviewDayState(getWeeklyReviewDay());
+  }, []);
+
+  function handleWeeklyReviewDayChange(value: string) {
+    const day = Number(value) as ReviewDay;
+    setWeeklyReviewDayState(day);
+    setWeeklyReviewDay(day);
   }
 
   // ── Plate calculator (bar weight + available plates) ────────────────
@@ -631,6 +657,28 @@ function SettingsPage() {
             checked={progressionSuggestionsEnabled}
             onCheckedChange={handleProgressionSuggestionsChange}
           />
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-4">
+          <div className="min-w-0">
+            <p className="text-sm">Weekly review day</p>
+            <p className="text-xs text-muted-foreground">
+              The weekly summary covers the seven days ending on this day, and shows on Overview
+              that day and the next.
+            </p>
+          </div>
+          <Select value={String(weeklyReviewDay)} onValueChange={handleWeeklyReviewDayChange}>
+            <SelectTrigger className="w-32 shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {REVIEW_DAY_NAMES.map((name, i) => (
+                <SelectItem key={name} value={String(i)}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-4">

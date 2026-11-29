@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getDb, type Routine, type Workout } from "@/lib/db";
 import { getExercise, type MuscleGroup } from "@/lib/exercises";
 import {
@@ -23,6 +23,13 @@ import { formatTimeTrained } from "@/features/history/duration";
 import { PageHeader } from "@/components/PageHeader";
 import { MiniConsistencyHeatmap } from "@/components/MiniConsistencyHeatmap";
 import { LastWorkoutCard } from "@/components/LastWorkoutCard";
+import {
+  computeWeeklySummary,
+  DEFAULT_REVIEW_DAY,
+  daysSinceReviewDay,
+  getWeeklyReviewDay,
+  type ReviewDay,
+} from "@/lib/weeklySummary";
 import { MuscleMap } from "@/components/MuscleMap";
 import { OverviewTotals } from "@/features/history/OverviewTotals";
 import { AlertDialog } from "@/components/ui/alert-dialog";
@@ -179,6 +186,19 @@ function OverviewPage() {
 
   const trainedDays = useMemo(() => computeTrainedDaySet(workouts ?? []), [workouts]);
 
+  // The weekly review card shows on the chosen review day and the day
+  // after, so an evening or missed day doesn't lose it. The day is read
+  // in an effect, like Settings does, because it lives in localStorage.
+  const [reviewDay, setReviewDay] = useState<ReviewDay>(DEFAULT_REVIEW_DAY);
+  useEffect(() => {
+    setReviewDay(getWeeklyReviewDay());
+  }, []);
+  const weeklyReview = useMemo(() => {
+    if (!workouts?.length || daysSinceReviewDay(Date.now(), reviewDay) > 1) return null;
+    const summary = computeWeeklySummary(workouts, Date.now(), reviewDay);
+    return summary.current.sessions > 0 ? summary : null;
+  }, [workouts, reviewDay]);
+
   const stats = useMemo(() => computeCardioStats(workouts ?? []), [workouts]);
 
   const recentWorkoutsForMuscle = useMemo(() => {
@@ -264,6 +284,26 @@ function OverviewPage() {
           className="rounded-2xl bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground active:opacity-90"
         >
           Start a workout
+        </button>
+      )}
+
+      {weeklyReview && (
+        <button
+          type="button"
+          onClick={() => navigate({ to: "/history/insights", search: { section: "week" } })}
+          className="rounded-2xl bg-card p-3 text-left active:opacity-90"
+        >
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Your weekly review
+          </p>
+          <p className="mt-1 text-sm">
+            {weeklyReview.current.sessions}{" "}
+            {weeklyReview.current.sessions === 1 ? "session" : "sessions"}
+            {weeklyReview.improved.length > 0
+              ? `, ${weeklyReview.improved.length} ${weeklyReview.improved.length === 1 ? "lift" : "lifts"} moved up`
+              : ""}
+            . See how the week went →
+          </p>
         </button>
       )}
 

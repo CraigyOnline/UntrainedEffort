@@ -10,14 +10,16 @@ import { Totals } from "@/features/history/Totals";
 import { MonthlySummaries } from "@/features/history/MonthlySummaries";
 import { Milestones } from "@/features/history/Milestones";
 import { CardioSummary } from "@/features/history/CardioSummary";
+import { WeeklySummary } from "@/features/history/WeeklySummary";
 import { StrengthSection } from "@/features/history/StrengthSection";
 import { EmptyState } from "@/components/EmptyState";
 import { formatVolume, getWeightUnit } from "@/lib/units";
 
-type InsightsSection = "training" | "strength" | "cardio" | "achievements";
+type InsightsSection = "training" | "week" | "strength" | "cardio" | "achievements";
 
 const SECTIONS: { id: InsightsSection; label: string; question: string }[] = [
   { id: "training", label: "Training", question: "How consistently are you training?" },
+  { id: "week", label: "Week", question: "How did the last seven days go?" },
   { id: "strength", label: "Strength", question: "Are you getting stronger?" },
   { id: "cardio", label: "Cardio", question: "How's your cardio developing?" },
   { id: "achievements", label: "Achievements", question: "What have you accomplished?" },
@@ -27,7 +29,7 @@ const SECTIONS: { id: InsightsSection; label: string; question: string }[] = [
 // muscle activity" — can land on a specific tab instead of always the
 // "training" default, same rationale as timeline's own q/from/to.
 const insightsSearchSchema = z.object({
-  section: z.enum(["training", "strength", "cardio", "achievements"]).optional(),
+  section: z.enum(["training", "week", "strength", "cardio", "achievements"]).optional(),
 });
 
 export const Route = createFileRoute("/_app/history/insights")({
@@ -170,6 +172,8 @@ function InsightsPage() {
           )}
         </>
       )}
+
+      {hasWorkouts && section === "week" && <WeeklySummary workouts={workouts ?? []} />}
 
       {hasWorkouts && section === "strength" && <StrengthSection workouts={workouts ?? []} />}
 
