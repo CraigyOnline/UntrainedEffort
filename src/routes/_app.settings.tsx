@@ -24,6 +24,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { HealthConnectSection } from "@/components/HealthConnectSection";
 import {
   Select,
   SelectContent,
@@ -740,6 +741,8 @@ function SettingsPage() {
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </Link>
       </section>
+
+      <HealthConnectSection />
 
       {/* Database Management */}
       <section className="rounded-2xl border border-border/50 bg-card p-5">
