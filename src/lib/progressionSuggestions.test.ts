@@ -4,28 +4,64 @@ import { evaluateExerciseProgression, type ProgressionState } from "@/lib/progre
 const NOW = 1_000_000;
 
 describe("evaluateExerciseProgression", () => {
-  it("suggests no change when reps land right on target", () => {
+  it("suggests no change when only one of the two sessions hit target", () => {
     const result = evaluateExerciseProgression(
       "bench-press",
       10,
       undefined,
-      { weight: 15, worstReps: 10 },
+      { weight: 15, worstReps: 9 },
       { weight: 15, worstReps: 10 },
       NOW,
     );
     expect(result).toBeNull();
   });
 
-  it("suggests no change for a +1 overshoot — under the +2 margin", () => {
+  it("suggests more weight when every set lands on target for two sessions running", () => {
+    const result = evaluateExerciseProgression(
+      "db-row",
+      12,
+      undefined,
+      { weight: 18, worstReps: 12 },
+      { weight: 18, worstReps: 12 },
+      NOW,
+    );
+    expect(result).toMatchObject({
+      kind: "add-weight",
+      currentWeight: 18,
+      proposedWeight: 20.5,
+      proposedReps: 12,
+      evidence: { previousReps: 12, latestReps: 12 },
+    });
+  });
+
+  it("does not repeat a ready-for-weight suggestion already shown at this level", () => {
+    const state: ProgressionState = {
+      weight: 18,
+      repFloor: 12,
+      lastPromptedReps: 12,
+      lastPromptedAt: NOW - 1,
+    };
+    const result = evaluateExerciseProgression(
+      "db-row",
+      12,
+      state,
+      { weight: 18, worstReps: 12 },
+      { weight: 18, worstReps: 12 },
+      NOW,
+    );
+    expect(result).toBeNull();
+  });
+
+  it("still prefers more reps over weight when both sessions clear target by the margin", () => {
     const result = evaluateExerciseProgression(
       "bench-press",
       10,
       undefined,
-      { weight: 15, worstReps: 11 },
-      { weight: 15, worstReps: 11 },
+      { weight: 15, worstReps: 12 },
+      { weight: 15, worstReps: 12 },
       NOW,
     );
-    expect(result).toBeNull();
+    expect(result).toMatchObject({ kind: "add-reps" });
   });
 
   it("suggests more reps for a +2 overshoot held across two sessions", () => {
@@ -199,6 +235,39 @@ describe("evaluateExerciseProgression", () => {
       NOW,
     );
     expect(result).toBeNull();
+  });
+
+  it("holds off easing back until the weight has had three sessions", () => {
+    const missed = { weight: 20.5, worstReps: 9 };
+    const second = evaluateExerciseProgression(
+      "db-row",
+      12,
+      undefined,
+      missed,
+      {
+        ...missed,
+        sessionsAtWeight: 2,
+      },
+      NOW,
+    );
+    expect(second).toBeNull();
+
+    const third = evaluateExerciseProgression(
+      "db-row",
+      12,
+      undefined,
+      missed,
+      {
+        ...missed,
+        sessionsAtWeight: 3,
+      },
+      NOW,
+    );
+    expect(third).toMatchObject({
+      kind: "ease-off",
+      proposedWeight: 18,
+      evidence: { previousReps: 9, latestReps: 9 },
+    });
   });
 
   // Replays the real Untrained Effort data that motivated the ceiling

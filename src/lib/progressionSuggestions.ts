@@ -18,8 +18,14 @@
  *    the jump from the current target looks — otherwise the "+2" rule
  *    alone lets reps drift from 10 to 20 in small hops that each look
  *    individually reasonable.
+ *  - Landing on target (not beyond it) on every set for both sessions
+ *    means the weight is ready to go up: the target IS the top of the
+ *    range, so there is no reason to wait for reps to climb further.
  *  - Falling short of target for both sessions suggests holding or
- *    easing off — the symmetric, equally-important other direction.
+ *    easing off — the symmetric, equally-important other direction — but
+ *    only once the weight has had EASE_OFF_MIN_SESSIONS sessions to
+ *    settle, since the first sessions after a weight increase are
+ *    expected to be harder.
  *  - A suggestion that's already been shown for this exact rep level
  *    doesn't repeat itself — except a ceiling breach, which is treated
  *    as a strong enough signal to keep resurfacing rather than go
@@ -47,6 +53,10 @@ export interface ProgressionSuggestion {
   proposedWeight: number;
   proposedReps: number;
   nextState: ProgressionState;
+  /** The lowest-set rep counts of the two sessions that triggered this,
+   *  oldest first, at currentWeight — shown as the reason. Absent on a
+   *  suggestion stored before this field existed. */
+  evidence?: { previousReps: number; latestReps: number };
 }
 
 interface SessionPoint {
@@ -54,7 +64,13 @@ interface SessionPoint {
   /** The lowest completed-set rep count that session at `weight` — the
    *  binding number: every set needs to clear a bar for it to count. */
   worstReps: number;
+  /** How many sessions in a row, counting this one, were at this weight.
+   *  Left out when unknown, which counts as "settled". */
+  sessionsAtWeight?: number;
 }
+
+/** Sessions needed at a weight before "ease off" can be suggested for it. */
+const EASE_OFF_MIN_SESSIONS = 3;
 
 /** Reps clear of target before anything fires. Below this, steady,
  *  on-target performance — showing up and matching the prescription —
@@ -99,8 +115,14 @@ export function evaluateExerciseProgression(
     !bothAtCeiling &&
     prevReps >= targetReps + OVERSHOOT_MARGIN &&
     curReps >= targetReps + OVERSHOOT_MARGIN;
-  const bothMissed = prevReps < targetReps && curReps < targetReps;
+  const bothReady =
+    !bothAtCeiling && !bothOvershoot && prevReps >= targetReps && curReps >= targetReps;
+  const bothMissed =
+    prevReps < targetReps &&
+    curReps < targetReps &&
+    (latest.sessionsAtWeight ?? Infinity) >= EASE_OFF_MIN_SESSIONS;
   const alreadyPromptedThisLevel = curReps === effective.lastPromptedReps;
+  const evidence = { previousReps: prevReps, latestReps: curReps };
 
   if (bothAtCeiling) {
     // Ceiling breaches ignore alreadyPromptedThisLevel on purpose — see
@@ -118,6 +140,7 @@ export function evaluateExerciseProgression(
         lastPromptedReps: curReps,
         lastPromptedAt: now,
       },
+      evidence,
     };
   }
 
@@ -135,6 +158,25 @@ export function evaluateExerciseProgression(
         lastPromptedReps: curReps,
         lastPromptedAt: now,
       },
+      evidence,
+    };
+  }
+
+  if (bothReady && !alreadyPromptedThisLevel) {
+    return {
+      exerciseId,
+      kind: "add-weight",
+      currentWeight: weight,
+      currentReps: curReps,
+      proposedWeight: weight + PROGRESSION_WEIGHT_STEP,
+      proposedReps: effective.repFloor,
+      nextState: {
+        weight,
+        repFloor: effective.repFloor,
+        lastPromptedReps: curReps,
+        lastPromptedAt: now,
+      },
+      evidence,
     };
   }
 
@@ -152,6 +194,7 @@ export function evaluateExerciseProgression(
         lastPromptedReps: curReps,
         lastPromptedAt: now,
       },
+      evidence,
     };
   }
 

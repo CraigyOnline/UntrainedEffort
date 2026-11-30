@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   findOtherRoutinesForExercise,
+  describeSuggestionEvidence,
   findProgressionSuggestions,
   pauseSession,
   resumeSession,
@@ -67,9 +68,12 @@ describe("findProgressionSuggestions", () => {
     const routine = routineWith([
       { exerciseId: "bench-press", weight: 15, reps: 10 },
       { exerciseId: "db-row", weight: 15, reps: 10 },
-      { exerciseId: "goblet-squat", weight: 15, reps: 10 }, // stays right on target — shouldn't qualify
+      { exerciseId: "goblet-squat", weight: 15, reps: 10 }, // only one session hit target — shouldn't qualify
     ]);
 
+    const earlier = workoutAt(0, 500, [
+      { exerciseId: "db-row", weight: 15, reps: [8, 8] }, // third session at this weight
+    ]);
     const previous = workoutAt(1, 1000, [
       { exerciseId: "bench-press", weight: 15, reps: [12, 12] },
       { exerciseId: "db-row", weight: 15, reps: [8, 8] }, // missed target both times
@@ -78,10 +82,14 @@ describe("findProgressionSuggestions", () => {
     const finished = workoutAt(2, 2000, [
       { exerciseId: "bench-press", weight: 15, reps: [12, 12] },
       { exerciseId: "db-row", weight: 15, reps: [8, 8] },
-      { exerciseId: "goblet-squat", weight: 15, reps: [10, 10] },
+      { exerciseId: "goblet-squat", weight: 15, reps: [9, 10] },
     ]);
 
-    const suggestions = findProgressionSuggestions(routine, finished, [finished, previous]);
+    const suggestions = findProgressionSuggestions(routine, finished, [
+      finished,
+      previous,
+      earlier,
+    ]);
 
     expect(suggestions).toHaveLength(2);
     expect(suggestions.find((s) => s.exerciseId === "bench-press")).toMatchObject({
@@ -96,11 +104,36 @@ describe("findProgressionSuggestions", () => {
     const previous = workoutAt(1, 1000, [
       { exerciseId: "bench-press", weight: 15, reps: [10, 10] },
     ]);
-    const finished = workoutAt(2, 2000, [
-      { exerciseId: "bench-press", weight: 15, reps: [10, 10] },
-    ]);
+    const finished = workoutAt(2, 2000, [{ exerciseId: "bench-press", weight: 15, reps: [9, 10] }]);
 
     expect(findProgressionSuggestions(routine, finished, [finished, previous])).toEqual([]);
+  });
+
+  it("suggests more weight when target is hit on every set two sessions running", () => {
+    const routine = routineWith([{ exerciseId: "db-row", weight: 18, reps: 12 }]);
+    const previous = workoutAt(1, 1000, [{ exerciseId: "db-row", weight: 18, reps: [12, 12, 12] }]);
+    const finished = workoutAt(2, 2000, [{ exerciseId: "db-row", weight: 18, reps: [12, 12, 12] }]);
+
+    const [suggestion] = findProgressionSuggestions(routine, finished, [finished, previous]);
+    expect(suggestion).toMatchObject({ kind: "add-weight", proposedWeight: 20.5 });
+    expect(describeSuggestionEvidence(suggestion)).toBe(
+      "Lowest set in your last two sessions: 12 then 12 reps at 18kg.",
+    );
+  });
+
+  it("gives a new weight three sessions before suggesting easing off", () => {
+    const routine = routineWith([{ exerciseId: "db-row", weight: 20.5, reps: 12 }]);
+    const old = workoutAt(1, 1000, [{ exerciseId: "db-row", weight: 18, reps: [12, 12, 12] }]);
+    const first = workoutAt(2, 2000, [{ exerciseId: "db-row", weight: 20.5, reps: [9, 9, 9] }]);
+    const second = workoutAt(3, 3000, [{ exerciseId: "db-row", weight: 20.5, reps: [9, 9, 9] }]);
+    const third = workoutAt(4, 4000, [{ exerciseId: "db-row", weight: 20.5, reps: [9, 9, 9] }]);
+
+    expect(findProgressionSuggestions(routine, second, [second, first, old])).toEqual([]);
+    expect(
+      findProgressionSuggestions(routine, third, [third, second, first, old])[0],
+    ).toMatchObject({
+      kind: "ease-off",
+    });
   });
 
   it("skips exercises with no routine-defined target (e.g. duration-based)", () => {

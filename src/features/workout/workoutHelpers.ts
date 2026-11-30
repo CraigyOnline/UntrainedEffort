@@ -271,15 +271,19 @@ export function findProgressionSuggestions(
     const latest = finishedLog ? sessionPoint(finishedLog) : null;
     if (!latest) continue;
 
+    // The most recent prior session, plus how many sessions in a row
+    // (counting the one just finished) were at this same weight — a new
+    // weight gets a few sessions to settle before "ease off" can fire.
     let previous: { weight: number; worstReps: number } | undefined;
+    let sessionsAtWeight = 1;
     for (const w of allWorkouts) {
       if (w.id === finishedWorkout.id) continue;
       const log = w.exercises.find((e) => e.exerciseId === exercise.exerciseId);
       const point = log ? sessionPoint(log) : null;
-      if (point) {
-        previous = point;
-        break;
-      }
+      if (!point) continue;
+      previous ??= point;
+      if (point.weight !== latest.weight) break;
+      sessionsAtWeight += 1;
     }
 
     const suggestion = evaluateExerciseProgression(
@@ -287,7 +291,7 @@ export function findProgressionSuggestions(
       target.targetReps,
       exercise.progressionState,
       previous,
-      latest,
+      { ...latest, sessionsAtWeight },
       Date.now(),
     );
     if (suggestion) suggestions.push(suggestion);
@@ -303,6 +307,16 @@ export function describeProposedValue(suggestion: ProgressionSuggestion): string
   if (suggestion.kind === "ease-off")
     return formatWeight(suggestion.proposedWeight, getWeightUnit());
   return `${formatWeight(suggestion.proposedWeight, getWeightUnit())} × ${suggestion.proposedReps} reps`;
+}
+
+/** Why a suggestion was made, in a sentence — null for one stored before
+ *  the evidence was recorded. Shown on Overview and the weekly summary,
+ *  where there's no dialog explaining it. */
+export function describeSuggestionEvidence(suggestion: ProgressionSuggestion): string | null {
+  const { evidence } = suggestion;
+  if (!evidence) return null;
+  const weight = formatWeight(suggestion.currentWeight, getWeightUnit());
+  return `Lowest set in your last two sessions: ${evidence.previousReps} then ${evidence.latestReps} reps at ${weight}.`;
 }
 
 /** Returns `exercises` with one entry updated to accept `suggestion`:

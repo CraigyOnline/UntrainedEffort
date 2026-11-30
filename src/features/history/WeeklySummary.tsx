@@ -1,6 +1,10 @@
+import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
-import type { Workout } from "@/lib/db";
+import { getDb, type Routine, type Workout } from "@/lib/db";
+import { getExercise } from "@/lib/exercises";
+import { describeSuggestionEvidence } from "@/features/workout/workoutHelpers";
 import { addCalendarDays } from "@/lib/format";
+import type { ProgressionSuggestion } from "@/lib/progressionSuggestions";
 import { formatVolume, formatWeight, getWeightUnit } from "@/lib/units";
 import {
   computeWeeklySummary,
@@ -94,6 +98,26 @@ export function WeeklySummary({ workouts }: WeeklySummaryProps) {
     [workouts, reviewDay],
   );
 
+  // Lifts the app already thinks are ready for more weight, from the
+  // suggestions waiting on Overview — one row per exercise.
+  const routines = useLiveQuery(
+    () =>
+      typeof window === "undefined" ? Promise.resolve<Routine[]>([]) : getDb().routines.toArray(),
+    [],
+  );
+  const readyToGoUp = useMemo(() => {
+    const byExercise = new Map<string, ProgressionSuggestion>();
+    for (const routine of routines ?? []) {
+      for (const exercise of routine.exercises) {
+        const suggestion = exercise.pendingSuggestion;
+        if (suggestion?.kind === "add-weight" && !byExercise.has(exercise.exerciseId)) {
+          byExercise.set(exercise.exerciseId, suggestion);
+        }
+      }
+    }
+    return [...byExercise.values()];
+  }, [routines]);
+
   const lastDay = addCalendarDays(summary.window.end, -1);
   const days = summary.trainedDays.map((trained, i) => {
     const day = addCalendarDays(summary.window.start, i);
@@ -161,6 +185,34 @@ export function WeeklySummary({ workouts }: WeeklySummaryProps) {
           </div>
         )}
       </div>
+
+      {readyToGoUp.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Ready to go up
+          </p>
+          <div className="flex flex-col gap-2">
+            {readyToGoUp.map((suggestion) => (
+              <div key={suggestion.exerciseId} className="rounded-2xl bg-card p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="min-w-0 truncate text-sm font-medium">
+                    {getExercise(suggestion.exerciseId)?.name ?? suggestion.exerciseId}
+                  </p>
+                  <p className="shrink-0 text-xs" style={{ color: "var(--color-primary)" }}>
+                    {formatWeight(suggestion.currentWeight, weightUnit)} →{" "}
+                    {formatWeight(suggestion.proposedWeight, weightUnit)}
+                  </p>
+                </div>
+                {describeSuggestionEvidence(suggestion) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {describeSuggestionEvidence(suggestion)}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

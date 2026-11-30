@@ -35,6 +35,7 @@ import { OverviewTotals } from "@/features/history/OverviewTotals";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import {
   describeProposedValue,
+  describeSuggestionEvidence,
   findOtherRoutinesForExercise,
   withProgressionSuggestionApplied,
   withProgressionSuggestionSnoozed,
@@ -336,6 +337,11 @@ function OverviewPage() {
                     {describeProposedValue(suggestion)}
                   </p>
                 </div>
+                {describeSuggestionEvidence(suggestion) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {describeSuggestionEvidence(suggestion)}
+                  </p>
+                )}
                 <div className="mt-2.5 flex gap-2">
                   <button
                     onClick={() => handleDismissSuggestion(routine, suggestion)}
