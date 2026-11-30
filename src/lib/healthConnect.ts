@@ -73,9 +73,15 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-async function loadHealth() {
-  const { Health } = await import("@capgo/capacitor-health");
-  return Health;
+/**
+ * Resolves with the plugin's *module*, never the plugin itself. A Capacitor
+ * plugin is a proxy that answers to every property name, including `then`,
+ * so a promise resolved with one treats it as a thenable, calls a native
+ * method called "then", and waits for it forever. Callers take `Health`
+ * out of the module synchronously instead.
+ */
+function loadHealth() {
+  return import("@capgo/capacitor-health");
 }
 
 function errorText(e: unknown): string {
@@ -108,7 +114,7 @@ async function step<T>(
 
 class StepFailure extends Error {}
 
-type HealthApi = Awaited<ReturnType<typeof loadHealth>>;
+type HealthApi = Awaited<ReturnType<typeof loadHealth>>["Health"];
 
 async function isWeightAuthorized(Health: HealthApi, trace: string[], label: string) {
   const status = await step(trace, label, () => Health.checkAuthorization({ read: ["weight"] }));
@@ -139,7 +145,7 @@ function failure(trace: string[], e: unknown, fallback?: string): HealthConnectR
 export async function readLatestWeight(): Promise<HealthConnectResult> {
   const trace: string[] = [];
   try {
-    const Health = await step(trace, "Load plugin", loadHealth);
+    const { Health } = await step(trace, "Load plugin", loadHealth);
     if (!(await isWeightAuthorized(Health, trace, "Check access"))) {
       return failure(trace, null, "Not connected yet.");
     }
@@ -155,7 +161,7 @@ export async function readLatestWeight(): Promise<HealthConnectResult> {
 export async function connectHealthConnect(): Promise<HealthConnectResult> {
   const trace: string[] = [];
   try {
-    const Health = await step(trace, "Load plugin", loadHealth);
+    const { Health } = await step(trace, "Load plugin", loadHealth);
     const availability = await step(trace, "Check availability", () => Health.isAvailable());
     if (!availability.available) {
       return failure(

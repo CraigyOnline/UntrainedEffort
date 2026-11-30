@@ -48,3 +48,18 @@ describe("withTimeout", () => {
     await assertion;
   });
 });
+
+describe("plugin proxies", () => {
+  it("hang a promise that resolves with them, but not one resolved with a wrapper", async () => {
+    // Stand-in for a Capacitor plugin: answers to every property, `then`
+    // included, and never calls back.
+    const plugin = new Proxy({} as Record<string, unknown>, {
+      get: () => () => new Promise<never>(() => {}),
+    });
+    const direct = (async () => plugin)();
+    await expect(withTimeout(direct, 50)).rejects.toBeInstanceOf(Error);
+
+    const wrapped = (async () => ({ plugin }))();
+    await expect(withTimeout(wrapped, 50)).resolves.toHaveProperty("plugin");
+  });
+});
