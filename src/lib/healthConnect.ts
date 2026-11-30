@@ -19,7 +19,9 @@ export interface LatestWeight {
 
 export type HealthConnectResult =
   | { ok: true; latestWeight: LatestWeight | null }
-  | { ok: false; reason: string };
+  /** `trace` lists the steps that completed before the failure, so a
+   *  hang or error can be pinned to the exact call that caused it. */
+  | { ok: false; reason: string; trace: string[] };
 
 /** How far back to look for a weigh-in. Health Connect only shares the
  *  last 30 days before access was granted by default anyway. */
@@ -46,61 +48,149 @@ export function latestWeightFromSamples(samples: WeightSample[]): LatestWeight |
   return best;
 }
 
+/** How long a quick call to the plugin gets before it's treated as hung. */
+const QUICK_CALL_MS = 8_000;
+/** The permission request waits on the person tapping through Android's
+ *  own screen, so it gets much longer. */
+const PERMISSION_CALL_MS = 90_000;
+
+class StepTimeout extends Error {}
+
+/** Rejects with a StepTimeout if `promise` hasn't settled within `ms`. */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new StepTimeout()), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function loadHealth() {
   const { Health } = await import("@capgo/capacitor-health");
   return Health;
 }
 
-function errorReason(e: unknown): string {
-  return e instanceof Error && e.message
-    ? e.message
-    : "Something went wrong talking to Health Connect.";
+function errorText(e: unknown): string {
+  if (e instanceof Error && e.message) return e.message;
+  if (typeof e === "string" && e) return e;
+  return "Something went wrong talking to Health Connect.";
 }
 
-/** Reads the most recent weigh-in, assuming access was already granted. */
-export async function readLatestWeight(): Promise<HealthConnectResult> {
+/**
+ * Runs one named step, recording it in `trace`. A step that errors or
+ * hangs ends the whole attempt with a failure naming that step.
+ */
+async function step<T>(
+  trace: string[],
+  label: string,
+  run: () => Promise<T>,
+  ms = QUICK_CALL_MS,
+): Promise<T> {
   try {
-    const Health = await loadHealth();
-    const status = await Health.checkAuthorization({ read: ["weight"] });
-    if (!status.readAuthorized.includes("weight")) {
-      return { ok: false, reason: "Not connected yet." };
-    }
-    const now = Date.now();
-    const { samples } = await Health.readSamples({
+    const value = await withTimeout(run(), ms);
+    trace.push(`${label}: ok`);
+    return value;
+  } catch (e) {
+    const detail =
+      e instanceof StepTimeout ? `no reply after ${Math.round(ms / 1000)}s` : errorText(e);
+    trace.push(`${label}: ${detail}`);
+    throw new StepFailure(`${label}: ${detail}`);
+  }
+}
+
+class StepFailure extends Error {}
+
+type HealthApi = Awaited<ReturnType<typeof loadHealth>>;
+
+async function isWeightAuthorized(Health: HealthApi, trace: string[], label: string) {
+  const status = await step(trace, label, () => Health.checkAuthorization({ read: ["weight"] }));
+  return status.readAuthorized.includes("weight");
+}
+
+async function readLatest(Health: HealthApi, trace: string[]): Promise<LatestWeight | null> {
+  const now = Date.now();
+  const { samples } = await step(trace, "Read weight", () =>
+    Health.readSamples({
       dataType: "weight",
       startDate: new Date(now - LOOKBACK_DAYS * 86_400_000).toISOString(),
       endDate: new Date(now).toISOString(),
       limit: 50,
       ascending: false,
-    });
-    return { ok: true, latestWeight: latestWeightFromSamples(samples) };
+    }),
+  );
+  return latestWeightFromSamples(samples);
+}
+
+function failure(trace: string[], e: unknown, fallback?: string): HealthConnectResult {
+  const reason = fallback ?? (e instanceof StepFailure ? e.message : errorText(e));
+  return { ok: false, reason, trace };
+}
+
+/** Reads the most recent weigh-in if access was already granted;
+ *  otherwise reports "Not connected yet". */
+export async function readLatestWeight(): Promise<HealthConnectResult> {
+  const trace: string[] = [];
+  try {
+    const Health = await step(trace, "Load plugin", loadHealth);
+    if (!(await isWeightAuthorized(Health, trace, "Check access"))) {
+      return failure(trace, null, "Not connected yet.");
+    }
+    return { ok: true, latestWeight: await readLatest(Health, trace) };
   } catch (e) {
-    return { ok: false, reason: errorReason(e) };
+    return failure(trace, e);
   }
 }
 
 /** Asks for read access to weight (showing Android's own permission
- *  screen) and, if granted, reads the latest weigh-in. */
+ *  screen) and, if granted, reads the latest weigh-in. If Android never
+ *  reports back, access is re-checked in case it was granted anyway. */
 export async function connectHealthConnect(): Promise<HealthConnectResult> {
+  const trace: string[] = [];
   try {
-    const Health = await loadHealth();
-    const availability = await Health.isAvailable();
+    const Health = await step(trace, "Load plugin", loadHealth);
+    const availability = await step(trace, "Check availability", () => Health.isAvailable());
     if (!availability.available) {
-      return {
-        ok: false,
-        reason: availability.reason ?? "Health Connect isn't available on this phone.",
-      };
+      return failure(
+        trace,
+        null,
+        availability.reason ?? "Health Connect isn't available on this phone.",
+      );
     }
-    const status = await Health.requestAuthorization({ read: ["weight"] });
-    if (!status.readAuthorized.includes("weight")) {
-      return {
-        ok: false,
-        reason:
-          "Weight access wasn't allowed. You can allow it in Health Connect's app permissions.",
-      };
+
+    let authorized = await isWeightAuthorized(Health, trace, "Check access");
+    if (!authorized) {
+      try {
+        const status = await step(
+          trace,
+          "Ask for access",
+          () => Health.requestAuthorization({ read: ["weight"] }),
+          PERMISSION_CALL_MS,
+        );
+        authorized = status.readAuthorized.includes("weight");
+      } catch (e) {
+        // The reply from Android's permission screen can get lost even
+        // when the permission was granted, so look again before giving up.
+        authorized = await isWeightAuthorized(Health, trace, "Re-check access");
+        if (!authorized) throw e;
+      }
     }
-    return readLatestWeight();
+    if (!authorized) {
+      return failure(
+        trace,
+        null,
+        "Weight access wasn't allowed. You can allow it in Health Connect's app permissions.",
+      );
+    }
+    return { ok: true, latestWeight: await readLatest(Health, trace) };
   } catch (e) {
-    return { ok: false, reason: errorReason(e) };
+    return failure(trace, e);
   }
 }

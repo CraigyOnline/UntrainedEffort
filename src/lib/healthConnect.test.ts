@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { latestWeightFromSamples } from "@/lib/healthConnect";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { latestWeightFromSamples, withTimeout } from "@/lib/healthConnect";
 
 describe("latestWeightFromSamples", () => {
   it("returns the newest weigh-in whatever order the samples come in", () => {
@@ -24,5 +24,27 @@ describe("latestWeightFromSamples", () => {
 
   it("returns null when there is nothing usable", () => {
     expect(latestWeightFromSamples([])).toBeNull();
+  });
+});
+
+describe("withTimeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("passes through a result that arrives in time", async () => {
+    await expect(withTimeout(Promise.resolve(42), 1000)).resolves.toBe(42);
+  });
+
+  it("passes through an error that arrives in time", async () => {
+    await expect(withTimeout(Promise.reject(new Error("boom")), 1000)).rejects.toThrow("boom");
+  });
+
+  it("rejects when the promise never settles", async () => {
+    vi.useFakeTimers();
+    const pending = withTimeout(new Promise<never>(() => {}), 1000);
+    const assertion = expect(pending).rejects.toBeInstanceOf(Error);
+    await vi.advanceTimersByTimeAsync(1000);
+    await assertion;
   });
 });

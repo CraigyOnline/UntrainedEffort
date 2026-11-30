@@ -61,6 +61,13 @@ export function HealthConnectSection() {
           {busy ? "Connecting…" : connected ? "Refresh" : "Connect"}
         </Button>
       </div>
+      {result && !result.ok && result.trace.length > 0 && (
+        <ul className="mt-3 space-y-0.5 text-xs text-muted-foreground">
+          {result.trace.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
