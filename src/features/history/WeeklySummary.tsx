@@ -1,11 +1,12 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
-import { getDb, type Routine, type Workout } from "@/lib/db";
+import { getDb, type Routine, type WeighIn, type Workout } from "@/lib/db";
 import { getExercise } from "@/lib/exercises";
 import { describeSuggestionEvidence } from "@/features/workout/workoutHelpers";
 import { addCalendarDays } from "@/lib/format";
 import type { ProgressionSuggestion } from "@/lib/progressionSuggestions";
 import { formatVolume, formatWeight, getWeightUnit } from "@/lib/units";
+import { roundKg } from "@/lib/weighIns";
 import {
   computeWeeklySummary,
   getWeeklyReviewDay,
@@ -48,6 +49,17 @@ function Stat({ label, value, delta }: StatProps) {
       {delta && <p className="mt-0.5 text-xs text-muted-foreground">{delta}</p>}
     </div>
   );
+}
+
+function weightDelta(
+  currentKg: number,
+  previousKg: number | null,
+  unit: ReturnType<typeof getWeightUnit>,
+): string {
+  if (previousKg === null) return "";
+  const diff = roundKg(currentKg) - roundKg(previousKg);
+  if (Math.abs(diff) < 0.05) return "Same as last week";
+  return `${diff > 0 ? "+" : "−"}${formatWeight(roundKg(Math.abs(diff)), unit)} vs last week`;
 }
 
 function totalsRows(
@@ -93,10 +105,24 @@ interface WeeklySummaryProps {
 export function WeeklySummary({ workouts }: WeeklySummaryProps) {
   const [reviewDay] = useState(getWeeklyReviewDay);
   const weightUnit = getWeightUnit();
-  const summary = useMemo(
-    () => computeWeeklySummary(workouts, Date.now(), reviewDay),
-    [workouts, reviewDay],
+  const weighIns = useLiveQuery(
+    () =>
+      typeof window === "undefined" ? Promise.resolve<WeighIn[]>([]) : getDb().weighIns.toArray(),
+    [],
   );
+  const summary = useMemo(
+    () => computeWeeklySummary(workouts, Date.now(), reviewDay, weighIns ?? []),
+    [workouts, reviewDay, weighIns],
+  );
+  const { currentKg, previousKg } = summary.weight;
+  const weightStat: StatProps | null =
+    currentKg === null
+      ? null
+      : {
+          label: "Average weight",
+          value: formatWeight(roundKg(currentKg), weightUnit),
+          delta: weightDelta(currentKg, previousKg, weightUnit),
+        };
 
   // Lifts the app already thinks are ready for more weight, from the
   // suggestions waiting on Overview — one row per exercise.
@@ -150,13 +176,16 @@ export function WeeklySummary({ workouts }: WeeklySummaryProps) {
         ))}
       </div>
 
-      {summary.current.sessions === 0 ? (
+      {summary.current.sessions === 0 && (
         <p className="text-sm text-muted-foreground">No workouts logged in this week.</p>
-      ) : (
+      )}
+      {(summary.current.sessions > 0 || weightStat) && (
         <div className="grid grid-cols-2 gap-2">
-          {totalsRows(summary.current, summary.previous, weightUnit).map((row) => (
-            <Stat key={row.label} {...row} />
-          ))}
+          {summary.current.sessions > 0 &&
+            totalsRows(summary.current, summary.previous, weightUnit).map((row) => (
+              <Stat key={row.label} {...row} />
+            ))}
+          {weightStat && <Stat {...weightStat} />}
         </div>
       )}
 

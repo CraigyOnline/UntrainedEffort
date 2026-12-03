@@ -3,6 +3,7 @@ import { BottomTabs } from "@/components/BottomTabs";
 import { Toaster } from "@/components/ui/sonner";
 import { ActiveWorkoutCard } from "@/components/ActiveWorkoutCard";
 import { CustomExercisesLoader } from "@/lib/customExercises";
+import { WeighInSync } from "@/components/WeighInSync";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -15,6 +16,7 @@ function AppLayout() {
         <Outlet />
         <ActiveWorkoutCard />
       </CustomExercisesLoader>
+      <WeighInSync />
       <BottomTabs />
       <Toaster />
     </div>

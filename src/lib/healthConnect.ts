@@ -73,6 +73,17 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** Every usable weigh-in in `samples`, newest first. */
+export function weightsFromSamples(samples: WeightSample[]): LatestWeight[] {
+  const out: LatestWeight[] = [];
+  for (const s of samples) {
+    const at = Date.parse(s.endDate);
+    if (!Number.isFinite(s.value) || s.value <= 0 || !Number.isFinite(at)) continue;
+    out.push({ kg: s.value, at });
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
 /**
  * Resolves with the plugin's *module*, never the plugin itself. A Capacitor
  * plugin is a proxy that answers to every property name, including `then`,
@@ -121,18 +132,22 @@ async function isWeightAuthorized(Health: HealthApi, trace: string[], label: str
   return status.readAuthorized.includes("weight");
 }
 
-async function readLatest(Health: HealthApi, trace: string[]): Promise<LatestWeight | null> {
+async function readWeightSamples(
+  Health: HealthApi,
+  trace: string[],
+  days: number,
+): Promise<LatestWeight[]> {
   const now = Date.now();
   const { samples } = await step(trace, "Read weight", () =>
     Health.readSamples({
       dataType: "weight",
-      startDate: new Date(now - LOOKBACK_DAYS * 86_400_000).toISOString(),
+      startDate: new Date(now - days * 86_400_000).toISOString(),
       endDate: new Date(now).toISOString(),
-      limit: 50,
+      limit: 500,
       ascending: false,
     }),
   );
-  return latestWeightFromSamples(samples);
+  return weightsFromSamples(samples);
 }
 
 function failure(trace: string[], e: unknown, fallback?: string): HealthConnectResult {
@@ -149,7 +164,10 @@ export async function readLatestWeight(): Promise<HealthConnectResult> {
     if (!(await isWeightAuthorized(Health, trace, "Check access"))) {
       return failure(trace, null, "Not connected yet.");
     }
-    return { ok: true, latestWeight: await readLatest(Health, trace) };
+    return {
+      ok: true,
+      latestWeight: (await readWeightSamples(Health, trace, LOOKBACK_DAYS))[0] ?? null,
+    };
   } catch (e) {
     return failure(trace, e);
   }
@@ -195,8 +213,28 @@ export async function connectHealthConnect(): Promise<HealthConnectResult> {
         "Weight access wasn't allowed. You can allow it in Health Connect's app permissions.",
       );
     }
-    return { ok: true, latestWeight: await readLatest(Health, trace) };
+    return {
+      ok: true,
+      latestWeight: (await readWeightSamples(Health, trace, LOOKBACK_DAYS))[0] ?? null,
+    };
   } catch (e) {
     return failure(trace, e);
+  }
+}
+
+/** Every weigh-in from the last `days` days, newest first, if access was
+ *  already granted. Used to keep the app's own copy up to date. */
+export async function readWeighIns(
+  days = 90,
+): Promise<{ ok: true; weighIns: LatestWeight[] } | { ok: false; reason: string }> {
+  const trace: string[] = [];
+  try {
+    const { Health } = await step(trace, "Load plugin", loadHealth);
+    if (!(await isWeightAuthorized(Health, trace, "Check access"))) {
+      return { ok: false, reason: "Not connected yet." };
+    }
+    return { ok: true, weighIns: await readWeightSamples(Health, trace, days) };
+  } catch (e) {
+    return { ok: false, reason: e instanceof StepFailure ? e.message : errorText(e) };
   }
 }

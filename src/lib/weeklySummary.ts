@@ -13,9 +13,10 @@
  * review-day setting) so it can be tested without a database.
  */
 
-import type { Workout } from "@/lib/db";
+import type { WeighIn, Workout } from "@/lib/db";
 import { getExercise, setPerformances } from "@/lib/exercises";
 import { addCalendarDays } from "@/lib/format";
+import { averageKg } from "@/lib/weighIns";
 import { computeWorkoutStats } from "@/lib/workoutStats";
 
 /** 0 = Monday … 6 = Sunday, matching the app's Monday-start weeks. */
@@ -128,6 +129,9 @@ export interface WeeklySummary {
   /** One flag per day of the window, oldest first. */
   trainedDays: boolean[];
   improved: ImprovedLift[];
+  /** Average body weight this week and the week before, in kg; null for a
+   *  week with no weigh-ins. */
+  weight: { currentKg: number | null; previousKg: number | null };
 }
 
 function emptyTotals(): PeriodTotals {
@@ -244,6 +248,7 @@ export function computeWeeklySummary(
   workouts: Workout[],
   now: number,
   reviewDay: ReviewDay,
+  weighIns: readonly WeighIn[] = [],
 ): WeeklySummary {
   const window = getReviewWindow(now, reviewDay);
   const trainedDays: boolean[] = [];
@@ -258,5 +263,9 @@ export function computeWeeklySummary(
     previous: totalsFor(workouts, window.prevStart, window.start),
     trainedDays,
     improved: computeImproved(workouts, window),
+    weight: {
+      currentKg: averageKg(weighIns, window.start, window.end),
+      previousKg: averageKg(weighIns, window.prevStart, window.start),
+    },
   };
 }

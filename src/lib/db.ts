@@ -376,6 +376,18 @@ export interface ExerciseSettings {
 }
 
 /**
+ * A body-weight reading. Keyed by the time it was recorded, so importing
+ * the same reading again from Health Connect simply overwrites it rather
+ * than adding a duplicate. Always stored in kg, like every other weight.
+ */
+export interface WeighIn {
+  /** When the weigh-in was recorded, in ms since the epoch. */
+  at: number;
+  kg: number;
+  source: "health-connect";
+}
+
+/**
  * DATABASE
  */
 export class AppDB extends Dexie {
@@ -385,6 +397,7 @@ export class AppDB extends Dexie {
   activeWorkout!: Table<ActiveWorkoutDraft, number>;
   exerciseSettings!: Table<ExerciseSettings, string>;
   customExercises!: Table<CustomExerciseDef, string>;
+  weighIns!: Table<WeighIn, number>;
 
   constructor() {
     super("untrained-effort-db");
@@ -413,6 +426,11 @@ export class AppDB extends Dexie {
     // reads it that way yet.
     this.version(4).stores({
       customExercises: "id, createdAt",
+    });
+
+    // `at` is the primary key: one reading per recorded instant.
+    this.version(5).stores({
+      weighIns: "at",
     });
   }
 }

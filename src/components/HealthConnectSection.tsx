@@ -9,6 +9,7 @@ import {
 } from "@/lib/healthConnect";
 import { formatRelativeDate } from "@/lib/format";
 import { formatWeight, getWeightUnit } from "@/lib/units";
+import { syncWeighIns } from "@/lib/weighIns";
 
 /**
  * Settings card for connecting to Android's Health Connect. Android only —
@@ -32,7 +33,11 @@ export function HealthConnectSection() {
 
   async function handleConnect() {
     setBusy(true);
-    setResult(await connectHealthConnect());
+    const connection = await connectHealthConnect();
+    setResult(connection);
+    // Copy the readings into the app straight away rather than waiting
+    // for the next launch.
+    if (connection.ok) await syncWeighIns({ force: true });
     setBusy(false);
   }
 

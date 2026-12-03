@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import type { Workout, WorkoutSet } from "@/lib/db";
+import type { WeighIn, Workout, WorkoutSet } from "@/lib/db";
 import {
   computeWeeklySummary,
   DEFAULT_REVIEW_DAY,
@@ -198,5 +198,26 @@ describe("improved lifts", () => {
     ];
     const kinds = computeWeeklySummary(workouts, now, 6).improved.map((l) => l.kind);
     expect(kinds).toEqual(["weight", "reps"]);
+  });
+});
+
+describe("weekly weight average", () => {
+  const now = at(11, 29, 20);
+  const weighIn = (t: number, kg: number): WeighIn => ({ at: t, kg, source: "health-connect" });
+
+  it("averages this week and last week separately", () => {
+    const weighIns = [
+      weighIn(at(11, 17, 7), 74.0),
+      weighIn(at(11, 19, 7), 73.6),
+      weighIn(at(11, 24, 7), 73.4),
+      weighIn(at(11, 28, 7), 73.0),
+    ];
+    const { weight } = computeWeeklySummary([], now, 6, weighIns);
+    expect(weight.currentKg).toBeCloseTo(73.2);
+    expect(weight.previousKg).toBeCloseTo(73.8);
+  });
+
+  it("is null for weeks without weigh-ins, and when none are passed", () => {
+    expect(computeWeeklySummary([], now, 6).weight).toEqual({ currentKg: null, previousKg: null });
   });
 });
