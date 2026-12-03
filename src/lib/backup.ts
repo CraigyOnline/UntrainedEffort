@@ -157,3 +157,41 @@ export async function exportBackup(
     return false;
   }
 }
+
+/** Identifies a session across databases: ids are reassigned on import, so
+ *  the same session is recognised by when it started, what it was called
+ *  and how long it ran. Two real sessions never share all three. */
+export function workoutFingerprint(w: Pick<Workout, "startedAt" | "name" | "durationSec">): string {
+  return `${w.startedAt}|${w.name}|${w.durationSec}`;
+}
+
+/** Identifies a routine by name and exercise plan. Saved progression and
+ *  pending-suggestion state are left out: they drift as the app is used,
+ *  so two otherwise identical copies would never match. */
+export function routineFingerprint(r: Pick<Routine, "name" | "exercises">): string {
+  return JSON.stringify([
+    r.name,
+    r.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets })),
+  ]);
+}
+
+/**
+ * Splits `incoming` workouts into those worth adding and a count of those
+ * skipped because the same session already exists, either in `existing`
+ * or earlier in `incoming`. Importing a backup with Merge twice would
+ * otherwise double every session.
+ */
+export function splitNewWorkouts<T extends Pick<Workout, "startedAt" | "name" | "durationSec">>(
+  existing: ReadonlyArray<Pick<Workout, "startedAt" | "name" | "durationSec">>,
+  incoming: ReadonlyArray<T>,
+): { fresh: T[]; skipped: number } {
+  const seen = new Set(existing.map(workoutFingerprint));
+  const fresh: T[] = [];
+  for (const w of incoming) {
+    const print = workoutFingerprint(w);
+    if (seen.has(print)) continue;
+    seen.add(print);
+    fresh.push(w);
+  }
+  return { fresh, skipped: incoming.length - fresh.length };
+}

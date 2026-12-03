@@ -89,6 +89,8 @@ import {
   remapRoutineId,
   SCHEMA_VERSION,
   type BackupPayload,
+  routineFingerprint,
+  splitNewWorkouts,
 } from "@/lib/backup";
 import { formatDate, formatBytes } from "@/lib/format";
 import { syncWorkoutIntegrity } from "@/lib/workoutIntegrity";
@@ -385,6 +387,11 @@ function SettingsPage() {
     const selected = importSelected;
     const mode = importMode;
 
+    // Sessions and routines already in the app are skipped rather than
+    // added again, so importing the same backup twice can't double them.
+    let skippedRoutines = 0;
+    let skippedWorkouts = 0;
+
     try {
       const db = getDb();
       await db.transaction(
@@ -425,18 +432,40 @@ function SettingsPage() {
               const last = await db.routines.orderBy("sortOrder").last();
               nextSortOrder = (last?.sortOrder ?? -1) + 1;
             }
+            // A routine already present with the same name and exercise
+            // plan (or an identical one earlier in the file) isn't added
+            // again; its imported workouts are pointed at the existing copy.
+            const idByFingerprint = new Map<string, number>();
+            for (const existing of await db.routines.toArray()) {
+              if (existing.id !== undefined) {
+                idByFingerprint.set(routineFingerprint(existing), existing.id);
+              }
+            }
             for (const r of payload.routines) {
               const { id: oldId, sortOrder: _sortOrder, ...rest } = r;
+              const print = routineFingerprint(r);
+              const existingId = idByFingerprint.get(print);
+              if (existingId !== undefined) {
+                if (oldId !== undefined) routineIdMap.set(oldId, existingId);
+                skippedRoutines++;
+                continue;
+              }
               const newId = await db.routines.add({
                 ...rest,
                 sortOrder: nextSortOrder,
               } as Routine);
+              idByFingerprint.set(print, newId);
               if (oldId !== undefined) routineIdMap.set(oldId, newId);
               nextSortOrder++;
             }
           }
           if (selected.workouts) {
-            for (const w of payload.workouts) {
+            const { fresh, skipped } = splitNewWorkouts(
+              await db.workouts.toArray(),
+              payload.workouts,
+            );
+            skippedWorkouts = skipped;
+            for (const w of fresh) {
               const { id: _id, routineId, ...rest } = w;
               await db.workouts.add({
                 ...rest,
@@ -494,8 +523,18 @@ function SettingsPage() {
       );
 
       const parts: string[] = [];
-      if (selected.routines) parts.push(`${payload.routines.length} routines`);
-      if (selected.workouts) parts.push(`${payload.workouts.length} workouts`);
+      const skipNote = (skipped: number) =>
+        skipped > 0 ? ` (${skipped} already there, skipped)` : "";
+      if (selected.routines) {
+        parts.push(
+          `${payload.routines.length - skippedRoutines} routines${skipNote(skippedRoutines)}`,
+        );
+      }
+      if (selected.workouts) {
+        parts.push(
+          `${payload.workouts.length - skippedWorkouts} workouts${skipNote(skippedWorkouts)}`,
+        );
+      }
       if (selected.exerciseSettings) {
         parts.push(`${payload.exerciseSettings?.length ?? 0} exercise rest times`);
       }
