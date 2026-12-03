@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { HealthConnectSection } from "@/components/HealthConnectSection";
+import { WeighInReminderSection } from "@/components/WeighInReminderSection";
 import {
   Select,
   SelectContent,
@@ -782,6 +783,7 @@ function SettingsPage() {
       </section>
 
       <HealthConnectSection />
+      <WeighInReminderSection />
 
       {/* Database Management */}
       <section className="rounded-2xl border border-border/50 bg-card p-5">
