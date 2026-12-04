@@ -769,6 +769,19 @@ function SettingsPage() {
         </div>
 
         <Link
+          to="/settings/equipment"
+          className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-4 active:opacity-70"
+        >
+          <div className="min-w-0">
+            <p className="text-sm">Equipment</p>
+            <p className="text-xs text-muted-foreground">
+              Your plates, handles and dumbbell pairs, so weight changes are ones you can load
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </Link>
+
+        <Link
           to="/settings/rest-times"
           className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-4 active:opacity-70"
         >

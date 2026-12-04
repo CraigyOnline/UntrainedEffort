@@ -24,6 +24,7 @@ import { Route as AppHistoryIdRouteImport } from './routes/_app.history.$id'
 import { Route as AppHistoryInsightsRouteImport } from './routes/_app.history.insights'
 import { Route as AppHistoryTimelineRouteImport } from './routes/_app.history.timeline'
 import { Route as AppSettingsDatabaseRouteImport } from './routes/_app.settings_.database'
+import { Route as AppSettingsEquipmentRouteImport } from './routes/_app.settings_.equipment'
 import { Route as AppSettingsRestTimesRouteImport } from './routes/_app.settings_.rest-times'
 import { Route as AppExerciseIdEditRouteImport } from './routes/_app.exercise.$id_.edit'
 import { Route as AppSettingsRestTimesExerciseIdRouteImport } from './routes/_app.settings_.rest-times_.$exerciseId'
@@ -102,6 +103,11 @@ const AppSettingsDatabaseRoute = AppSettingsDatabaseRouteImport.update({
   path: '/settings/database',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsEquipmentRoute = AppSettingsEquipmentRouteImport.update({
+  id: '/settings_/equipment',
+  path: '/settings/equipment',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRestTimesRoute = AppSettingsRestTimesRouteImport.update({
   id: '/settings_/rest-times',
   path: '/settings/rest-times',
@@ -133,6 +139,7 @@ export interface FileRoutesByFullPath {
   '/history/insights': typeof AppHistoryInsightsRoute
   '/history/timeline': typeof AppHistoryTimelineRoute
   '/settings/database': typeof AppSettingsDatabaseRoute
+  '/settings/equipment': typeof AppSettingsEquipmentRoute
   '/settings/rest-times': typeof AppSettingsRestTimesRoute
   '/history/': typeof AppHistoryIndexRoute
   '/exercise/$id/edit': typeof AppExerciseIdEditRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByTo {
   '/history/insights': typeof AppHistoryInsightsRoute
   '/history/timeline': typeof AppHistoryTimelineRoute
   '/settings/database': typeof AppSettingsDatabaseRoute
+  '/settings/equipment': typeof AppSettingsEquipmentRoute
   '/settings/rest-times': typeof AppSettingsRestTimesRoute
   '/history': typeof AppHistoryIndexRoute
   '/exercise/$id/edit': typeof AppExerciseIdEditRoute
@@ -172,6 +180,7 @@ export interface FileRoutesById {
   '/_app/history/insights': typeof AppHistoryInsightsRoute
   '/_app/history/timeline': typeof AppHistoryTimelineRoute
   '/_app/settings_/database': typeof AppSettingsDatabaseRoute
+  '/_app/settings_/equipment': typeof AppSettingsEquipmentRoute
   '/_app/settings_/rest-times': typeof AppSettingsRestTimesRoute
   '/_app/history/': typeof AppHistoryIndexRoute
   '/_app/exercise/$id_/edit': typeof AppExerciseIdEditRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/history/insights'
     | '/history/timeline'
     | '/settings/database'
+    | '/settings/equipment'
     | '/settings/rest-times'
     | '/history/'
     | '/exercise/$id/edit'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/history/insights'
     | '/history/timeline'
     | '/settings/database'
+    | '/settings/equipment'
     | '/settings/rest-times'
     | '/history'
     | '/exercise/$id/edit'
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/_app/history/insights'
     | '/_app/history/timeline'
     | '/_app/settings_/database'
+    | '/_app/settings_/equipment'
     | '/_app/settings_/rest-times'
     | '/_app/history/'
     | '/_app/exercise/$id_/edit'
@@ -350,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsDatabaseRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings_/equipment': {
+      id: '/_app/settings_/equipment'
+      path: '/settings/equipment'
+      fullPath: '/settings/equipment'
+      preLoaderRoute: typeof AppSettingsEquipmentRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings_/rest-times': {
       id: '/_app/settings_/rest-times'
       path: '/settings/rest-times'
@@ -401,6 +420,7 @@ interface AppRouteChildren {
   AppExerciseIdRoute: typeof AppExerciseIdRoute
   AppExercisesNewRoute: typeof AppExercisesNewRoute
   AppSettingsDatabaseRoute: typeof AppSettingsDatabaseRoute
+  AppSettingsEquipmentRoute: typeof AppSettingsEquipmentRoute
   AppSettingsRestTimesRoute: typeof AppSettingsRestTimesRoute
   AppExerciseIdEditRoute: typeof AppExerciseIdEditRoute
   AppSettingsRestTimesExerciseIdRoute: typeof AppSettingsRestTimesExerciseIdRoute
@@ -415,6 +435,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExerciseIdRoute: AppExerciseIdRoute,
   AppExercisesNewRoute: AppExercisesNewRoute,
   AppSettingsDatabaseRoute: AppSettingsDatabaseRoute,
+  AppSettingsEquipmentRoute: AppSettingsEquipmentRoute,
   AppSettingsRestTimesRoute: AppSettingsRestTimesRoute,
   AppExerciseIdEditRoute: AppExerciseIdEditRoute,
   AppSettingsRestTimesExerciseIdRoute: AppSettingsRestTimesExerciseIdRoute,
