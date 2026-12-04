@@ -306,3 +306,60 @@ describe("evaluateExerciseProgression", () => {
     }); // 15 -> 15: now both clear the ceiling
   });
 });
+
+describe("evaluateExerciseProgression with loadable steps", () => {
+  const point = (weight: number, worstReps: number) => ({ weight, worstReps });
+  const steps = {
+    up: (kg: number) => (kg === 5 ? 6.5 : undefined),
+    down: (kg: number) => (kg === 5 ? 4 : undefined),
+  };
+
+  it("proposes the next loadable weight instead of a flat step", () => {
+    const s = evaluateExerciseProgression(
+      "x",
+      10,
+      undefined,
+      point(5, 10),
+      point(5, 10),
+      NOW,
+      steps,
+    );
+    expect(s).toMatchObject({ kind: "add-weight", proposedWeight: 6.5 });
+  });
+
+  it("eases off to the next loadable weight down", () => {
+    const s = evaluateExerciseProgression(
+      "x",
+      10,
+      undefined,
+      point(5, 8),
+      { ...point(5, 8), sessionsAtWeight: 3 },
+      NOW,
+      steps,
+    );
+    expect(s).toMatchObject({ kind: "ease-off", proposedWeight: 4 });
+  });
+
+  it("stays quiet when nothing heavier can be loaded", () => {
+    expect(
+      evaluateExerciseProgression("x", 10, undefined, point(20, 10), point(20, 10), NOW, steps),
+    ).toBeNull();
+    // A ceiling breach has no weight to convert to either.
+    expect(
+      evaluateExerciseProgression("x", 10, undefined, point(20, 14), point(20, 14), NOW, steps),
+    ).toBeNull();
+  });
+
+  it("still suggests more reps when the weight can't go up", () => {
+    const s = evaluateExerciseProgression(
+      "x",
+      10,
+      undefined,
+      point(20, 12),
+      point(20, 12),
+      NOW,
+      steps,
+    );
+    expect(s).toMatchObject({ kind: "add-reps" });
+  });
+});

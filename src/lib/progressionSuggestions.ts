@@ -85,6 +85,18 @@ const CEILING_SPAN = 4;
 /** Flat weight step, matching the app's existing input step everywhere else. */
 export const PROGRESSION_WEIGHT_STEP = 2.5;
 
+/** Where a weight can go next. `undefined` means there is nowhere to go
+ *  (nothing heavier/lighter can be loaded), so that suggestion stays quiet. */
+export interface WeightSteps {
+  up(kg: number): number | undefined;
+  down(kg: number): number | undefined;
+}
+
+const FLAT_STEPS: WeightSteps = {
+  up: (kg) => kg + PROGRESSION_WEIGHT_STEP,
+  down: (kg) => Math.max(kg - PROGRESSION_WEIGHT_STEP, 0),
+};
+
 export function evaluateExerciseProgression(
   exerciseId: string,
   targetReps: number,
@@ -92,6 +104,7 @@ export function evaluateExerciseProgression(
   previous: SessionPoint | undefined,
   latest: SessionPoint,
   now: number,
+  steps: WeightSteps = FLAT_STEPS,
 ): ProgressionSuggestion | null {
   if (!previous || previous.weight !== latest.weight) {
     return null;
@@ -123,16 +136,19 @@ export function evaluateExerciseProgression(
     (latest.sessionsAtWeight ?? Infinity) >= EASE_OFF_MIN_SESSIONS;
   const alreadyPromptedThisLevel = curReps === effective.lastPromptedReps;
   const evidence = { previousReps: prevReps, latestReps: curReps };
+  const weightUp = steps.up(weight);
+  const weightDown = steps.down(weight);
 
   if (bothAtCeiling) {
     // Ceiling breaches ignore alreadyPromptedThisLevel on purpose — see
     // the module doc comment.
+    if (weightUp === undefined) return null;
     return {
       exerciseId,
       kind: "add-weight",
       currentWeight: weight,
       currentReps: curReps,
-      proposedWeight: weight + PROGRESSION_WEIGHT_STEP,
+      proposedWeight: weightUp,
       proposedReps: effective.repFloor,
       nextState: {
         weight,
@@ -163,12 +179,13 @@ export function evaluateExerciseProgression(
   }
 
   if (bothReady && !alreadyPromptedThisLevel) {
+    if (weightUp === undefined) return null;
     return {
       exerciseId,
       kind: "add-weight",
       currentWeight: weight,
       currentReps: curReps,
-      proposedWeight: weight + PROGRESSION_WEIGHT_STEP,
+      proposedWeight: weightUp,
       proposedReps: effective.repFloor,
       nextState: {
         weight,
@@ -181,12 +198,13 @@ export function evaluateExerciseProgression(
   }
 
   if (bothMissed && !alreadyPromptedThisLevel) {
+    if (weightDown === undefined) return null;
     return {
       exerciseId,
       kind: "ease-off",
       currentWeight: weight,
       currentReps: targetReps,
-      proposedWeight: Math.max(weight - PROGRESSION_WEIGHT_STEP, 0),
+      proposedWeight: weightDown,
       proposedReps: targetReps,
       nextState: {
         weight,

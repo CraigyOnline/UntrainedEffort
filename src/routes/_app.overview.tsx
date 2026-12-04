@@ -1,3 +1,5 @@
+import { adviceForSuggestion } from "@/features/equipment/loadAdvice";
+import { LoadAdviceText } from "@/features/equipment/LoadAdviceText";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
@@ -342,6 +344,7 @@ function OverviewPage() {
                     {describeSuggestionEvidence(suggestion)}
                   </p>
                 )}
+                <LoadAdviceText advice={adviceForSuggestion(suggestion, routines ?? [])} />
                 <div className="mt-2.5 flex gap-2">
                   <button
                     onClick={() => handleDismissSuggestion(routine, suggestion)}

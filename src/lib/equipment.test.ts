@@ -5,9 +5,11 @@ import {
   describePlan,
   EMPTY_EQUIPMENT,
   getEquipment,
+  loadableSteps,
   loadableWeights,
   nextLoadableAbove,
   nextLoadableBelow,
+  pairForWeight,
   pairWeightKg,
   planLoad,
   plateBalances,
@@ -103,6 +105,31 @@ describe("loadable weights", () => {
   it("returns nothing for an unknown pair", () => {
     expect(loadableWeights(homeSet(), "nope")).toEqual([]);
     expect(loadableWeights(EMPTY_EQUIPMENT, "light")).toEqual([]);
+  });
+});
+
+describe("pairForWeight and loadableSteps", () => {
+  it("finds the pair a weight belongs to", () => {
+    const set = homeSet();
+    expect(pairForWeight(set, 11.5)?.id).toBe("medium");
+    expect(pairForWeight(set, 20.5)?.id).toBe("heavy");
+    expect(pairForWeight(set, 5)?.id).toBe("light");
+  });
+
+  it("recognises a weight the pair can make but is not set to yet", () => {
+    // Heavy has been rebuilt to 22 kg but the equipment screen still says 20.5.
+    expect(pairForWeight(homeSet(), 22)?.id).toBe("heavy");
+  });
+
+  it("gives no pair for a weight nothing can make", () => {
+    expect(pairForWeight(homeSet(), 13.3)).toBeUndefined();
+    expect(loadableSteps(homeSet(), 13.3)).toBeUndefined();
+  });
+
+  it("gives the neighbouring loadable weights", () => {
+    const steps = loadableSteps(homeSet(), 5);
+    expect(steps).toMatchObject({ up: 6.5, down: 4 });
+    expect(steps?.pair.id).toBe("light");
   });
 });
 

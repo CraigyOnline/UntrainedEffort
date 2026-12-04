@@ -8,6 +8,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { adviceForSuggestion } from "@/features/equipment/loadAdvice";
+import { LoadAdviceText } from "@/features/equipment/LoadAdviceText";
+import type { Routine } from "@/lib/db";
 import { getExercise } from "@/lib/exercises";
 import { formatWeight, getWeightUnit } from "@/lib/units";
 import type { ProgressionSuggestion } from "@/lib/progressionSuggestions";
@@ -60,9 +63,12 @@ function describeProgressionSuggestion(suggestion: ProgressionSuggestion): {
  */
 export function ProgressionSuggestionsDialog({
   suggestions,
+  routines = [],
   onResolve,
 }: {
   suggestions: ProgressionSuggestion[];
+  /** Used to say which other exercises share the dumbbells being changed. */
+  routines?: Routine[];
   onResolve: (decisions: Map<string, boolean>) => void;
 }) {
   const [decisions, setDecisions] = useState<Map<string, boolean>>(
@@ -117,6 +123,7 @@ export function ProgressionSuggestionsDialog({
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">{copy.change}</p>
+                <LoadAdviceText advice={adviceForSuggestion(suggestion, routines)} />
               </div>
             </label>
           );

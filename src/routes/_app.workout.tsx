@@ -927,6 +927,7 @@ function WorkoutPage() {
         {pendingProgressionSuggestions && (
           <ProgressionSuggestionsDialog
             suggestions={pendingProgressionSuggestions.suggestions}
+            routines={routines ?? []}
             onResolve={resolvePendingProgressionSuggestions}
           />
         )}

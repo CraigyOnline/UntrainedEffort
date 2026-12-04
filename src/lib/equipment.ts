@@ -201,6 +201,38 @@ export function nextLoadableBelow(
   return lower.length ? lower[lower.length - 1] : undefined;
 }
 
+/**
+ * The pair a dumbbell exercise at `kg` is most likely using: one that can
+ * be set to that weight, preferring the one set closest to it right now.
+ * Looking at what a pair CAN be set to (not just what it is set to) keeps
+ * this working after the dumbbells have been rebuilt but the equipment
+ * screen hasn't been updated yet.
+ */
+export function pairForWeight(config: EquipmentConfig, kg: number): DumbbellPair | undefined {
+  let best: { pair: DumbbellPair; distance: number } | undefined;
+  for (const pair of config.pairs) {
+    if (!loadableWeights(config, pair.id).some((w) => Math.abs(w - kg) < 1e-6)) continue;
+    const distance = Math.abs((pairWeightKg(config, pair) ?? Infinity) - kg);
+    if (!best || distance < best.distance) best = { pair, distance };
+  }
+  return best?.pair;
+}
+
+/** The loadable weights just above and below `kg` on its pair, or
+ *  undefined when no pair is known to handle that weight. */
+export function loadableSteps(
+  config: EquipmentConfig,
+  kg: number,
+): { pair: DumbbellPair; up: number | undefined; down: number | undefined } | undefined {
+  const pair = pairForWeight(config, kg);
+  if (!pair) return undefined;
+  return {
+    pair,
+    up: nextLoadableAbove(config, pair.id, kg),
+    down: nextLoadableBelow(config, pair.id, kg),
+  };
+}
+
 export interface LoadPlan {
   pairId: string;
   targetKg: number;

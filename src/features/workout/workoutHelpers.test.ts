@@ -12,6 +12,7 @@ import {
 } from "@/features/workout/workoutHelpers";
 import type { ProgressionSuggestion } from "@/lib/progressionSuggestions";
 import type { LiveWorkoutSet, Routine, Workout } from "@/lib/db";
+import type { EquipmentConfig } from "@/lib/equipment";
 
 function routineWith(exercises: { exerciseId: string; weight: number; reps: number }[]): Routine {
   return {
@@ -62,6 +63,49 @@ function liveSet(overrides: Partial<LiveWorkoutSet> = {}): LiveWorkoutSet {
     ...overrides,
   };
 }
+
+const homeEquipment: EquipmentConfig = {
+  handles: [
+    { id: "h14", label: '14" handle', weightKg: 1.5, count: 4 },
+    { id: "h16", label: '16" handle', weightKg: 2, count: 2 },
+  ],
+  plates: [
+    { weightKg: 5, count: 8 },
+    { weightKg: 2.5, count: 8 },
+    { weightKg: 1.25, count: 8 },
+    { weightKg: 0.5, count: 8 },
+  ],
+  pairs: [
+    { id: "light", name: "Light", handleId: "h14", platesPerEnd: [1.25, 0.5] },
+    { id: "medium", name: "Medium", handleId: "h14", platesPerEnd: [5] },
+    { id: "heavy", name: "Heavy", handleId: "h16", platesPerEnd: [5, 2.5, 1.25, 0.5] },
+  ],
+};
+
+describe("findProgressionSuggestions with equipment", () => {
+  const readyAt = (exerciseId: string, weight: number) => {
+    const routine = routineWith([{ exerciseId, weight, reps: 10 }]);
+    const previous = workoutAt(1, 1000, [{ exerciseId, weight, reps: [10, 10] }]);
+    const finished = workoutAt(2, 2000, [{ exerciseId, weight, reps: [10, 10] }]);
+    return findProgressionSuggestions(routine, finished, [finished, previous], homeEquipment);
+  };
+
+  it("steps a dumbbell exercise to the next weight its pair can be loaded to", () => {
+    expect(readyAt("goblet-squat", 5)[0]).toMatchObject({
+      kind: "add-weight",
+      proposedWeight: 6.5,
+    });
+    expect(readyAt("db-row", 20.5)[0]).toMatchObject({ kind: "add-weight", proposedWeight: 22 });
+  });
+
+  it("keeps the flat step for exercises that are not dumbbell lifts", () => {
+    expect(readyAt("bench-press", 20)[0]).toMatchObject({ proposedWeight: 22.5 });
+  });
+
+  it("keeps the flat step for a dumbbell weight no pair can make", () => {
+    expect(readyAt("db-row", 13.3)[0]).toMatchObject({ proposedWeight: 15.8 });
+  });
+});
 
 describe("findProgressionSuggestions", () => {
   it("returns a suggestion for every qualifying exercise, not just the first", () => {

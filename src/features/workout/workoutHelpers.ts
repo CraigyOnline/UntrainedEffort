@@ -7,14 +7,17 @@ import {
   type RoutineExercise,
   type RestTimerState,
 } from "@/lib/db";
-import { DEFAULT_REST_DURATION_SEC } from "@/lib/exercises";
+import { DEFAULT_REST_DURATION_SEC, getExercise } from "@/lib/exercises";
+import { getEquipment, loadableSteps, type EquipmentConfig } from "@/lib/equipment";
 import { recordNewWorkoutPRs } from "@/lib/workoutIntegrity";
 import { haptics } from "@/lib/haptics";
 import { selectCompletionMessage, type CompletionMessage } from "@/lib/completionMessages";
 import { formatWeight, getWeightUnit } from "@/lib/units";
 import {
   evaluateExerciseProgression,
+  PROGRESSION_WEIGHT_STEP,
   type ProgressionSuggestion,
+  type WeightSteps,
 } from "@/lib/progressionSuggestions";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -250,6 +253,25 @@ function sessionPoint(log: WorkoutExerciseLog): { weight: number; worstReps: num
   return { weight: dominantWeight, worstReps: Math.min(...repsAtWeight) };
 }
 
+/** Dumbbell exercises step to weights the person's pairs can actually be
+ *  loaded to; anything else (or a weight no known pair handles) keeps the
+ *  flat step. */
+function weightStepsFor(exerciseId: string, equipment: EquipmentConfig): WeightSteps | undefined {
+  if (getExercise(exerciseId)?.equipment !== "Dumbbell" || equipment.pairs.length === 0) {
+    return undefined;
+  }
+  return {
+    up(kg) {
+      const steps = loadableSteps(equipment, kg);
+      return steps ? steps.up : kg + PROGRESSION_WEIGHT_STEP;
+    },
+    down(kg) {
+      const steps = loadableSteps(equipment, kg);
+      return steps ? steps.down : Math.max(kg - PROGRESSION_WEIGHT_STEP, 0);
+    },
+  };
+}
+
 /** Checks every weighted exercise in `routine` against how it went in
  *  `finishedWorkout` and its most recent prior session (found by scanning
  *  `allWorkouts`, newest first), returning the first qualifying
@@ -261,6 +283,7 @@ export function findProgressionSuggestions(
   routine: Routine,
   finishedWorkout: Workout,
   allWorkouts: Workout[],
+  equipment: EquipmentConfig = getEquipment(),
 ): ProgressionSuggestion[] {
   const suggestions: ProgressionSuggestion[] = [];
   for (const exercise of routine.exercises) {
@@ -293,6 +316,7 @@ export function findProgressionSuggestions(
       previous,
       { ...latest, sessionsAtWeight },
       Date.now(),
+      weightStepsFor(exercise.exerciseId, equipment),
     );
     if (suggestion) suggestions.push(suggestion);
   }
