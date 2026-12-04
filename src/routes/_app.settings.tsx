@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getDb, type Routine, type Workout } from "@/lib/db";
 import { setCustomExercisesSnapshot } from "@/lib/customExercisesStore";
+import { getEquipment, sanitizeEquipment, setEquipment } from "@/lib/equipment";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,7 +87,9 @@ import {
 import { useDatabaseStats } from "@/hooks/useDatabaseStats";
 import {
   exportBackup,
+  equipmentEntryCount,
   isBackupPayload,
+  sanitizeWeighIns,
   remapRoutineId,
   SCHEMA_VERSION,
   type BackupPayload,
@@ -108,7 +111,14 @@ export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
 });
 
-type Category = "routines" | "workouts" | "prHistory" | "exerciseSettings" | "customExercises";
+type Category =
+  | "routines"
+  | "workouts"
+  | "prHistory"
+  | "exerciseSettings"
+  | "customExercises"
+  | "weighIns"
+  | "equipment";
 
 // PR Records is deliberately excluded from import: Personal Records are
 // always fully recalculated from whichever workouts exist after an import
@@ -123,6 +133,8 @@ function categoryLabel(c: Category): string {
   if (c === "workouts") return "Workout History";
   if (c === "prHistory") return "PR Records";
   if (c === "customExercises") return "Custom Exercises";
+  if (c === "weighIns") return "Weigh-ins";
+  if (c === "equipment") return "Equipment";
   return "Exercise Rest Times";
 }
 
@@ -131,6 +143,8 @@ function importCategoryCount(payload: BackupPayload, c: Category): number {
   if (c === "workouts") return payload.workouts.length;
   if (c === "prHistory") return payload.prHistory.length;
   if (c === "customExercises") return payload.customExercises?.length ?? 0;
+  if (c === "weighIns") return payload.weighIns?.length ?? 0;
+  if (c === "equipment") return equipmentEntryCount(payload.equipment);
   // Absent on backups taken before this field existed — same as empty.
   return payload.exerciseSettings?.length ?? 0;
 }
@@ -146,6 +160,8 @@ function SettingsPage() {
     prHistory: true,
     exerciseSettings: true,
     customExercises: true,
+    weighIns: true,
+    equipment: true,
   });
   const [exportCounts, setExportCounts] = useState<Record<Category, number> | null>(null);
 
@@ -157,6 +173,8 @@ function SettingsPage() {
     workouts: true,
     exerciseSettings: true,
     customExercises: true,
+    weighIns: true,
+    equipment: true,
   });
   const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
 
@@ -302,20 +320,32 @@ function SettingsPage() {
 
   async function openExportDialog() {
     const db = getDb();
-    const [routines, workouts, prHistory, exerciseSettings, customExercises] = await Promise.all([
-      db.routines.count(),
-      db.workouts.count(),
-      db.prHistory.count(),
-      db.exerciseSettings.count(),
-      db.customExercises.count(),
-    ]);
-    setExportCounts({ routines, workouts, prHistory, exerciseSettings, customExercises });
+    const [routines, workouts, prHistory, exerciseSettings, customExercises, weighIns] =
+      await Promise.all([
+        db.routines.count(),
+        db.workouts.count(),
+        db.prHistory.count(),
+        db.exerciseSettings.count(),
+        db.customExercises.count(),
+        db.weighIns.count(),
+      ]);
+    setExportCounts({
+      routines,
+      workouts,
+      prHistory,
+      exerciseSettings,
+      customExercises,
+      weighIns,
+      equipment: equipmentEntryCount(getEquipment()),
+    });
     setExportSelected({
       routines: true,
       workouts: true,
       prHistory: true,
       exerciseSettings: true,
       customExercises: true,
+      weighIns: true,
+      equipment: true,
     });
     setExportOpen(true);
   }
@@ -361,6 +391,8 @@ function SettingsPage() {
         workouts: parsed.workouts.length > 0,
         exerciseSettings: (parsed.exerciseSettings?.length ?? 0) > 0,
         customExercises: (parsed.customExercises?.length ?? 0) > 0,
+        weighIns: (parsed.weighIns?.length ?? 0) > 0,
+        equipment: equipmentEntryCount(parsed.equipment) > 0,
       });
     } catch (err) {
       console.error(err);
@@ -397,17 +429,21 @@ function SettingsPage() {
       const db = getDb();
       await db.transaction(
         "rw",
-        db.routines,
-        db.workouts,
-        db.prHistory,
-        db.exerciseSettings,
-        db.customExercises,
+        [
+          db.routines,
+          db.workouts,
+          db.prHistory,
+          db.exerciseSettings,
+          db.customExercises,
+          db.weighIns,
+        ],
         async () => {
           if (mode === "replace") {
             if (selected.routines) await db.routines.clear();
             if (selected.workouts) await db.workouts.clear();
             if (selected.exerciseSettings) await db.exerciseSettings.clear();
             if (selected.customExercises) await db.customExercises.clear();
+            if (selected.weighIns) await db.weighIns.clear();
           }
 
           // Old routine id (as it was in the backup) → new id assigned by
@@ -513,6 +549,12 @@ function SettingsPage() {
             setCustomExercisesSnapshot(await db.customExercises.toArray());
           }
 
+          if (selected.weighIns) {
+            // Keyed by the time of the reading, so put() makes importing
+            // the same backup twice harmless in either mode.
+            await db.weighIns.bulkPut(sanitizeWeighIns(payload.weighIns));
+          }
+
           // Personal Records are fully derived from workout history — an
           // imported backup's PR rows reference workoutIds from the old
           // database and can never line up with the fresh ids Dexie assigns
@@ -522,6 +564,14 @@ function SettingsPage() {
           await syncWorkoutIntegrity();
         },
       );
+
+      if (selected.equipment) {
+        // Not in the database, so outside the transaction above. There is
+        // no sensible way to merge two equipment set-ups (which plates are
+        // on which dumbbells can't be combined), so the imported one
+        // replaces the current one in both modes.
+        setEquipment(sanitizeEquipment(payload.equipment));
+      }
 
       const parts: string[] = [];
       const skipNote = (skipped: number) =>
@@ -542,6 +592,10 @@ function SettingsPage() {
       if (selected.customExercises) {
         parts.push(`${payload.customExercises?.length ?? 0} custom exercises`);
       }
+      if (selected.weighIns) {
+        parts.push(`${sanitizeWeighIns(payload.weighIns).length} weigh-ins`);
+      }
+      if (selected.equipment) parts.push("equipment set-up");
       toast.success(
         `${mode === "replace" ? "Replaced" : "Imported"} ${parts.join(", ")}. Personal Records recalculated.`,
         { duration: 4000 },
@@ -917,6 +971,8 @@ function SettingsPage() {
                 "prHistory",
                 "exerciseSettings",
                 "customExercises",
+                "weighIns",
+                "equipment",
               ] as Category[]
             ).map((c) => (
               <label key={c} className="flex items-center justify-between gap-3">
@@ -968,6 +1024,8 @@ function SettingsPage() {
                     "workouts",
                     "exerciseSettings",
                     "customExercises",
+                    "weighIns",
+                    "equipment",
                   ] as ImportCategory[]
                 ).map((c) => {
                   const count = importCategoryCount(importPayload, c);

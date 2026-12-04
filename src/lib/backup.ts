@@ -1,5 +1,13 @@
 import { toast } from "sonner";
-import { getDb, type Routine, type Workout, type PRRecord, type ExerciseSettings } from "@/lib/db";
+import {
+  getDb,
+  type Routine,
+  type Workout,
+  type PRRecord,
+  type ExerciseSettings,
+  type WeighIn,
+} from "@/lib/db";
+import { getEquipment, sanitizeEquipment, type EquipmentConfig } from "@/lib/equipment";
 import type { CustomExerciseDef } from "@/lib/customExercisesStore";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
@@ -28,6 +36,41 @@ export interface BackupPayload {
    *  (soft-deleted) custom exercises same as any other row in this table:
    *  a backup is a faithful copy of what's there, not a filtered view. */
   customExercises?: CustomExerciseDef[];
+  /** Body-weight readings synced from Health Connect. Optional, absent on
+   *  older backups — same treatment as the fields above. */
+  weighIns?: WeighIn[];
+  /** The plates, handles and dumbbell pairs from Settings → Equipment.
+   *  Lives in localStorage rather than the database, but travels with the
+   *  backup so a reinstall doesn't lose it. Optional, absent on older
+   *  backups. */
+  equipment?: EquipmentConfig;
+}
+
+/** Keeps only well-formed weigh-ins from an imported file. */
+export function sanitizeWeighIns(raw: unknown): WeighIn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WeighIn[] = [];
+  for (const w of raw) {
+    const o = w as Partial<WeighIn> | null;
+    if (
+      o &&
+      typeof o.at === "number" &&
+      Number.isFinite(o.at) &&
+      typeof o.kg === "number" &&
+      Number.isFinite(o.kg) &&
+      o.kg > 0
+    ) {
+      out.push({ at: o.at, kg: o.kg, source: "health-connect" });
+    }
+  }
+  return out;
+}
+
+/** How many entries an equipment config holds, for the backup dialogs. */
+export function equipmentEntryCount(equipment: EquipmentConfig | undefined): number {
+  if (!equipment) return 0;
+  const clean = sanitizeEquipment(equipment);
+  return clean.handles.length + clean.plates.length + clean.pairs.length;
 }
 
 export function isBackupPayload(x: unknown): x is BackupPayload {
@@ -39,7 +82,9 @@ export function isBackupPayload(x: unknown): x is BackupPayload {
     Array.isArray(o.workouts) &&
     Array.isArray(o.prHistory) &&
     (o.exerciseSettings === undefined || Array.isArray(o.exerciseSettings)) &&
-    (o.customExercises === undefined || Array.isArray(o.customExercises))
+    (o.customExercises === undefined || Array.isArray(o.customExercises)) &&
+    (o.weighIns === undefined || Array.isArray(o.weighIns)) &&
+    (o.equipment === undefined || (typeof o.equipment === "object" && o.equipment !== null))
   );
 }
 
@@ -77,6 +122,8 @@ export interface BackupSelection {
   prHistory?: boolean;
   exerciseSettings?: boolean;
   customExercises?: boolean;
+  weighIns?: boolean;
+  equipment?: boolean;
 }
 
 /**
@@ -98,17 +145,21 @@ export async function exportBackup(
     prHistory: true,
     exerciseSettings: true,
     customExercises: true,
+    weighIns: true,
+    equipment: true,
   },
 ): Promise<boolean> {
   try {
     const db = getDb();
-    const [routines, workouts, prHistory, exerciseSettings, customExercises] = await Promise.all([
-      selection.routines ? db.routines.toArray() : Promise.resolve([]),
-      selection.workouts ? db.workouts.toArray() : Promise.resolve([]),
-      selection.prHistory ? db.prHistory.toArray() : Promise.resolve([]),
-      selection.exerciseSettings ? db.exerciseSettings.toArray() : Promise.resolve([]),
-      selection.customExercises ? db.customExercises.toArray() : Promise.resolve([]),
-    ]);
+    const [routines, workouts, prHistory, exerciseSettings, customExercises, weighIns] =
+      await Promise.all([
+        selection.routines ? db.routines.toArray() : Promise.resolve([]),
+        selection.workouts ? db.workouts.toArray() : Promise.resolve([]),
+        selection.prHistory ? db.prHistory.toArray() : Promise.resolve([]),
+        selection.exerciseSettings ? db.exerciseSettings.toArray() : Promise.resolve([]),
+        selection.customExercises ? db.customExercises.toArray() : Promise.resolve([]),
+        selection.weighIns ? db.weighIns.toArray() : Promise.resolve([]),
+      ]);
 
     const payload: BackupPayload = {
       schemaVersion: SCHEMA_VERSION,
@@ -118,6 +169,8 @@ export async function exportBackup(
       prHistory,
       exerciseSettings,
       customExercises,
+      weighIns,
+      equipment: selection.equipment ? getEquipment() : undefined,
     };
 
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");

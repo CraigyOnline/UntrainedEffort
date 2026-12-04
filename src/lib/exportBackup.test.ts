@@ -31,6 +31,8 @@ beforeEach(async () => {
   await db.workouts.clear();
   await db.prHistory.clear();
   await db.exerciseSettings.clear();
+  await db.weighIns.clear();
+  window.localStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -99,6 +101,47 @@ describe("exportBackup — web (non-native) platform", () => {
     expect(payload.routines).toHaveLength(0);
     expect(payload.prHistory).toHaveLength(0);
     expect(payload.exerciseSettings).toHaveLength(0);
+  });
+});
+
+describe("exportBackup — weigh-ins and equipment", () => {
+  async function exportPayload(selection?: Parameters<typeof exportBackup>[0]) {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(false);
+    let capturedBlob: Blob | undefined;
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      capturedBlob = blob as Blob;
+      return "blob:mock-url";
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await exportBackup(selection);
+    return JSON.parse(await capturedBlob!.text());
+  }
+
+  const equipment = {
+    handles: [{ id: "h", label: "Handle", weightKg: 1.5, count: 2 }],
+    plates: [{ weightKg: 5, count: 4 }],
+    pairs: [{ id: "p", name: "Pair", handleId: "h", platesPerEnd: [5] }],
+  };
+
+  it("includes both in a full backup", async () => {
+    await getDb().weighIns.add({ at: 1000, kg: 73.2, source: "health-connect" });
+    window.localStorage.setItem("ue:equipment", JSON.stringify(equipment));
+
+    const payload = await exportPayload();
+
+    expect(payload.weighIns).toEqual([{ at: 1000, kg: 73.2, source: "health-connect" }]);
+    expect(payload.equipment).toEqual(equipment);
+  });
+
+  it("leaves them out when not selected", async () => {
+    await getDb().weighIns.add({ at: 1000, kg: 73.2, source: "health-connect" });
+    window.localStorage.setItem("ue:equipment", JSON.stringify(equipment));
+
+    const payload = await exportPayload({ workouts: true });
+
+    expect(payload.weighIns).toEqual([]);
+    expect(payload.equipment).toBeUndefined();
   });
 });
 

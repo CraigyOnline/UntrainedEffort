@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  equipmentEntryCount,
   isBackupPayload,
   remapRoutineId,
   routineFingerprint,
+  sanitizeWeighIns,
   splitNewWorkouts,
   workoutFingerprint,
 } from "@/lib/backup";
@@ -147,5 +149,47 @@ describe("routineFingerprint", () => {
     };
     expect(routineFingerprint(heavier)).not.toBe(routineFingerprint(base));
     expect(routineFingerprint({ ...base, name: "Thursday" })).not.toBe(routineFingerprint(base));
+  });
+});
+
+describe("weigh-ins and equipment in a backup", () => {
+  it("accepts files with or without the new fields", () => {
+    expect(isBackupPayload(validPayload())).toBe(true);
+    expect(
+      isBackupPayload({
+        ...validPayload(),
+        weighIns: [{ at: 1, kg: 73, source: "health-connect" }],
+        equipment: { handles: [], plates: [], pairs: [] },
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects malformed new fields", () => {
+    expect(isBackupPayload({ ...validPayload(), weighIns: "nope" })).toBe(false);
+    expect(isBackupPayload({ ...validPayload(), equipment: "nope" })).toBe(false);
+    expect(isBackupPayload({ ...validPayload(), equipment: null })).toBe(false);
+  });
+
+  it("keeps only usable weigh-ins", () => {
+    expect(
+      sanitizeWeighIns([
+        { at: 1000, kg: 73.2, source: "health-connect" },
+        { at: "x", kg: 70 },
+        { at: 2000, kg: -5 },
+        null,
+      ]),
+    ).toEqual([{ at: 1000, kg: 73.2, source: "health-connect" }]);
+    expect(sanitizeWeighIns(undefined)).toEqual([]);
+  });
+
+  it("counts equipment entries and treats junk as empty", () => {
+    expect(equipmentEntryCount(undefined)).toBe(0);
+    expect(
+      equipmentEntryCount({
+        handles: [{ id: "h", label: "H", weightKg: 1.5, count: 2 }],
+        plates: [{ weightKg: 5, count: 4 }],
+        pairs: [],
+      }),
+    ).toBe(2);
   });
 });
