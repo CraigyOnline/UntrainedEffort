@@ -1,3 +1,8 @@
+import {
+  findSharedPairExercises,
+  followUpUpdates,
+  type SharedPairOption,
+} from "@/features/equipment/sharedPair";
 import { adviceForSuggestion } from "@/features/equipment/loadAdvice";
 import { LoadAdviceText } from "@/features/equipment/LoadAdviceText";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -157,7 +162,7 @@ function OverviewPage() {
       routines ?? [],
       lastUsedByRoutine,
     );
-    if (others.length > 0) {
+    if (others.length > 0 || findSharedPairExercises(suggestion, routines ?? [])) {
       setActiveRoutineUpdate({ suggestion, sourceRoutineId: routine.id });
     }
   }
@@ -168,14 +173,21 @@ function OverviewPage() {
     await getDb().routines.update(routine.id, { exercises });
   }
 
-  async function resolveActiveRoutineUpdate(selectedRoutineIds: number[]) {
+  async function resolveActiveRoutineUpdate(
+    selectedRoutineIds: number[],
+    selectedShared: SharedPairOption[] = [],
+  ) {
     const item = activeRoutineUpdate;
     setActiveRoutineUpdate(null);
-    for (const routineId of selectedRoutineIds) {
-      const routine = routines?.find((r) => r.id === routineId);
-      if (!routine || routine.id == null || !item) continue;
-      const exercises = withProgressionSuggestionApplied(routine.exercises, item.suggestion);
-      await getDb().routines.update(routine.id, { exercises });
+    if (!item) return;
+    const updates = followUpUpdates(
+      routines ?? [],
+      item.suggestion,
+      selectedRoutineIds,
+      selectedShared,
+    );
+    for (const [routineId, exercises] of updates) {
+      await getDb().routines.update(routineId, { exercises });
     }
   }
 
@@ -525,6 +537,7 @@ function OverviewPage() {
               routines ?? [],
               lastUsedByRoutine,
             )}
+            shared={findSharedPairExercises(activeRoutineUpdate.suggestion, routines ?? [])}
             onResolve={resolveActiveRoutineUpdate}
           />
         )}

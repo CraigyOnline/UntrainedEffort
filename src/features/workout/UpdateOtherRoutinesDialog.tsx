@@ -13,6 +13,7 @@ import {
   describeProposedValue,
   type OtherRoutineOption,
 } from "@/features/workout/workoutHelpers";
+import type { SharedPairInfo, SharedPairOption } from "@/features/equipment/sharedPair";
 import type { ProgressionSuggestion } from "@/lib/progressionSuggestions";
 import { formatWeight, getWeightUnit } from "@/lib/units";
 
@@ -34,14 +35,18 @@ export function UpdateOtherRoutinesDialog({
   exerciseName,
   suggestion,
   options,
+  shared = null,
   onResolve,
 }: {
   exerciseName: string;
   suggestion: ProgressionSuggestion;
   options: OtherRoutineOption[];
-  onResolve: (selectedRoutineIds: number[]) => void;
+  /** Other exercises on the same dumbbell pair, offered the same weight. */
+  shared?: SharedPairInfo | null;
+  onResolve: (selectedRoutineIds: number[], selectedShared: SharedPairOption[]) => void;
 }) {
   const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [checkedShared, setCheckedShared] = useState<Set<string>>(new Set());
   const [showExcluded, setShowExcluded] = useState(false);
 
   const recent = options.filter(
@@ -60,6 +65,18 @@ export function UpdateOtherRoutinesDialog({
       return next;
     });
   }
+
+  function toggleShared(key: string) {
+    setCheckedShared((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  const sharedOptions = shared?.options ?? [];
+  const totalChecked = checked.size + checkedShared.size;
 
   function renderRow(option: OtherRoutineOption) {
     const routineId = option.routine.id;
@@ -93,10 +110,15 @@ export function UpdateOtherRoutinesDialog({
   return (
     <AlertDialogContent className="flex max-h-[85vh] flex-col">
       <AlertDialogHeader>
-        <AlertDialogTitle>Update your other routines?</AlertDialogTitle>
+        <AlertDialogTitle>
+          {options.length > 0 ? "Update your other routines?" : "Move the shared dumbbells too?"}
+        </AlertDialogTitle>
         <AlertDialogDescription>
-          This updates {exerciseName} to {describeProposedValue(suggestion)}. It's also in these
-          routines — leave any unchecked to keep them as they are.
+          This updates {exerciseName} to {describeProposedValue(suggestion)}.
+          {options.length > 0 &&
+            " It's also in these routines — leave any unchecked to keep them as they are."}
+          {sharedOptions.length > 0 &&
+            ` ${shared?.pairName} dumbbells are also used by the exercises below. Once you've changed them they'll be ${formatWeight(suggestion.proposedWeight, getWeightUnit())} too, so tick any you want moved with them.`}
         </AlertDialogDescription>
       </AlertDialogHeader>
 
@@ -106,6 +128,30 @@ export function UpdateOtherRoutinesDialog({
         )}
         {recent.map(renderRow)}
         {showExcluded && excluded.map(renderRow)}
+        {sharedOptions.length > 0 && (
+          <p className="ml-0.5 mt-1 text-[11px] text-muted-foreground">
+            Same dumbbells ({shared?.pairName})
+          </p>
+        )}
+        {sharedOptions.map((option) => (
+          <label
+            key={option.key}
+            className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/50 p-3"
+          >
+            <Checkbox
+              className="mt-0.5"
+              checked={checkedShared.has(option.key)}
+              onCheckedChange={() => toggleShared(option.key)}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{option.exerciseName}</p>
+              <p className="text-xs text-muted-foreground">
+                {option.routine.name} · currently{" "}
+                {formatWeight(option.currentWeight, getWeightUnit())} × {option.currentReps} reps
+              </p>
+            </div>
+          </label>
+        ))}
       </div>
 
       {excluded.length > 0 && (
@@ -119,8 +165,17 @@ export function UpdateOtherRoutinesDialog({
       )}
 
       <AlertDialogFooter>
-        <AlertDialogAction onClick={() => onResolve([...checked])}>
-          Apply to {checked.size} routine{checked.size === 1 ? "" : "s"}
+        <AlertDialogAction
+          onClick={() =>
+            onResolve(
+              [...checked],
+              sharedOptions.filter((o) => checkedShared.has(o.key)),
+            )
+          }
+        >
+          {totalChecked === 0
+            ? "Keep as they are"
+            : `Apply to ${totalChecked} ${totalChecked === 1 ? "item" : "items"}`}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

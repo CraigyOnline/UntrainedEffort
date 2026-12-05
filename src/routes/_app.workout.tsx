@@ -1,3 +1,8 @@
+import {
+  findSharedPairExercises,
+  followUpUpdates,
+  type SharedPairOption,
+} from "@/features/equipment/sharedPair";
 import { createFileRoute, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useState } from "react";
@@ -428,7 +433,7 @@ function WorkoutPage() {
               sourceRoutineId,
               routines ?? [],
               lastUsedByRoutine,
-            ).length > 0,
+            ).length > 0 || findSharedPairExercises(suggestion, routines ?? []) !== null,
         );
       if (followUps.length > 0) {
         setRoutineUpdateQueue(followUps);
@@ -442,14 +447,20 @@ function WorkoutPage() {
   // and progressionState to whichever of the other routines were
   // checked, then moves to the next queued suggestion (if any) or on to
   // /history once the queue is empty.
-  async function resolveRoutineUpdatePrompt(selectedRoutineIds: number[]) {
+  async function resolveRoutineUpdatePrompt(
+    selectedRoutineIds: number[],
+    selectedShared: SharedPairOption[] = [],
+  ) {
     const item = routineUpdateQueue[0];
     if (item) {
-      for (const routineId of selectedRoutineIds) {
-        const routine = routines?.find((r) => r.id === routineId);
-        if (!routine || routine.id == null) continue;
-        const exercises = withProgressionSuggestionApplied(routine.exercises, item.suggestion);
-        await getDb().routines.update(routine.id, { exercises });
+      const updates = followUpUpdates(
+        routines ?? [],
+        item.suggestion,
+        selectedRoutineIds,
+        selectedShared,
+      );
+      for (const [routineId, exercises] of updates) {
+        await getDb().routines.update(routineId, { exercises });
       }
     }
     const rest = routineUpdateQueue.slice(1);
@@ -939,6 +950,7 @@ function WorkoutPage() {
       >
         {routineUpdateQueue[0] && (
           <UpdateOtherRoutinesDialog
+            key={routineUpdateQueue[0].suggestion.exerciseId}
             exerciseName={
               getExercise(routineUpdateQueue[0].suggestion.exerciseId)?.name ??
               routineUpdateQueue[0].suggestion.exerciseId
@@ -950,6 +962,7 @@ function WorkoutPage() {
               routines ?? [],
               lastUsedByRoutine,
             )}
+            shared={findSharedPairExercises(routineUpdateQueue[0].suggestion, routines ?? [])}
             onResolve={resolveRoutineUpdatePrompt}
           />
         )}
