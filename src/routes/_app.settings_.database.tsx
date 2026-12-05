@@ -122,7 +122,7 @@ function DatabaseMaintenancePage() {
   return (
     <div className="flex flex-col gap-6 px-4 pt-6 pb-8">
       <header className="flex items-center gap-3">
-        <button onClick={() => navigate({ to: "/settings" })} className="p-1">
+        <button onClick={() => navigate({ to: "/settings/data" })} className="p-1">
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-0">

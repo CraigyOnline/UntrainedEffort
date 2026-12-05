@@ -9,7 +9,7 @@ import {
 } from "@/lib/healthConnect";
 import { formatRelativeDate } from "@/lib/format";
 import { formatWeight, getWeightUnit } from "@/lib/units";
-import { syncWeighIns } from "@/lib/weighIns";
+import { roundKg, syncWeighIns } from "@/lib/weighIns";
 
 /**
  * Settings card for connecting to Android's Health Connect. Android only —
@@ -55,7 +55,7 @@ export function HealthConnectSection() {
           <p className="text-xs text-muted-foreground">
             {result?.ok
               ? result.latestWeight
-                ? `Latest weigh-in: ${formatWeight(result.latestWeight.kg, getWeightUnit())} · ${formatRelativeDate(result.latestWeight.at)}`
+                ? `Latest weigh-in: ${formatWeight(roundKg(result.latestWeight.kg), getWeightUnit())} · ${formatRelativeDate(result.latestWeight.at)}`
                 : "Connected, but no weigh-ins found in the last 30 days."
               : result
                 ? result.reason
