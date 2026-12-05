@@ -111,13 +111,21 @@ export function evaluateExerciseProgression(
   }
   const weight = latest.weight;
 
-  // Stale or absent state (weight has moved on since it was last
-  // recorded, or this exercise has never been evaluated) starts fresh:
-  // this weight's floor is wherever the routine's target reps sit today.
-  const effective: ProgressionState =
-    state && state.weight === weight
-      ? state
-      : { weight, repFloor: targetReps, lastPromptedReps: -Infinity, lastPromptedAt: 0 };
+  // Stale or absent state starts fresh: this weight's floor is wherever the
+  // routine's target reps sit today. State is stale when the weight has
+  // moved on since it was recorded, when the exercise has never been
+  // evaluated, or when the routine's target reps no longer sit inside the
+  // saved range (floor to floor + CEILING_SPAN) — i.e. the target was
+  // edited by hand since. Without that last check an old floor of 10 would
+  // turn "ready for more weight" at a hand-set 15 reps into 15 -> 10.
+  const stateStillFits =
+    state !== undefined &&
+    state.weight === weight &&
+    targetReps >= state.repFloor &&
+    targetReps <= state.repFloor + CEILING_SPAN;
+  const effective: ProgressionState = stateStillFits
+    ? state
+    : { weight, repFloor: targetReps, lastPromptedReps: -Infinity, lastPromptedAt: 0 };
 
   const ceiling = effective.repFloor + CEILING_SPAN;
   const prevReps = previous.worstReps;

@@ -363,3 +363,51 @@ describe("evaluateExerciseProgression with loadable steps", () => {
     expect(s).toMatchObject({ kind: "add-reps" });
   });
 });
+
+describe("evaluateExerciseProgression with a saved floor that no longer fits the target", () => {
+  const staleState: ProgressionState = {
+    weight: 18,
+    repFloor: 10,
+    lastPromptedReps: 11,
+    lastPromptedAt: 1,
+  };
+
+  it("keeps the hand-set target instead of dropping to the old floor (15 -> 10)", () => {
+    const result = evaluateExerciseProgression(
+      "db-row",
+      15,
+      staleState,
+      { weight: 18, worstReps: 15 },
+      { weight: 18, worstReps: 15 },
+      NOW,
+    );
+    expect(result).toMatchObject({ kind: "add-weight", proposedReps: 15 });
+    expect(result?.nextState.repFloor).toBe(15);
+  });
+
+  it("also resyncs when the target was lowered below the old floor", () => {
+    const result = evaluateExerciseProgression(
+      "db-row",
+      8,
+      staleState,
+      { weight: 18, worstReps: 8 },
+      { weight: 18, worstReps: 8 },
+      NOW,
+    );
+    expect(result).toMatchObject({ kind: "add-weight", proposedReps: 8 });
+  });
+
+  it("still returns to the floor after reps were raised inside the range", () => {
+    // Floor 10, reps accepted up to 12 earlier; hitting 12 twice moves the
+    // weight up and starts the range again from 10 — the intended design.
+    const result = evaluateExerciseProgression(
+      "db-row",
+      12,
+      { weight: 18, repFloor: 10, lastPromptedReps: 11, lastPromptedAt: 1 },
+      { weight: 18, worstReps: 12 },
+      { weight: 18, worstReps: 12 },
+      NOW,
+    );
+    expect(result).toMatchObject({ kind: "add-weight", proposedReps: 10 });
+  });
+});
