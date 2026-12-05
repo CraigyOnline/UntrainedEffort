@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { describeUnlock, stepHint } from "@/lib/equipmentHints";
 import {
   configProblems,
   EMPTY_EQUIPMENT,
@@ -308,6 +309,7 @@ function PairEditor(props: {
   const balances = plateBalances(config);
   const weight = pairWeightKg(config, pair);
   const steps = loadableWeights(config, pair.id);
+  const hint = stepHint(config, pair.id);
   const next = weight === undefined ? undefined : nextLoadableAbove(config, pair.id, weight);
 
   function change(patch: Partial<DumbbellPair>) {
@@ -390,6 +392,20 @@ function PairEditor(props: {
             <span className="text-muted-foreground"> · next step up {next} kg</span>
           )}
         </p>
+        {hint && hint.options.length > 0 && (
+          <div className="mt-2 rounded-lg bg-secondary/50 p-2 text-xs">
+            <p className="font-medium">
+              {hint.nextKg === undefined
+                ? "Nothing heavier can be loaded."
+                : `Next step is a big one: +${roundKg(hint.nextKg - hint.currentKg)} kg.`}
+            </p>
+            {hint.options.map((option) => (
+              <p key={describeUnlock(option)} className="mt-1 text-muted-foreground">
+                {describeUnlock(option)}
+              </p>
+            ))}
+          </div>
+        )}
         {steps.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">
             Can be set to: {steps.join(", ")} kg (using only plates the other pairs aren't holding)

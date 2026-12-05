@@ -100,6 +100,17 @@ describe("adviceForSuggestion", () => {
     expect(advice?.instruction).toMatch(/for 23 kg/);
   });
 
+  it("points at plates to buy when the step is a big jump", () => {
+    const advice = adviceForSuggestion(
+      suggestion("db-bench-press", "add-weight", 11.5, 16.5),
+      [],
+      equipment,
+    );
+    expect(advice?.unlockNotes[0]).toBe("Buy 4 × 1.25 kg plates to go up to 14 kg.");
+    const small = adviceForSuggestion(suggestion("db-row", "add-weight", 20.5, 22), [], equipment);
+    expect(small?.unlockNotes).toEqual([]);
+  });
+
   it("is silent for reps suggestions, other equipment and unknown weights", () => {
     expect(
       adviceForSuggestion(suggestion("db-row", "add-reps", 20.5, 20.5), [], equipment),

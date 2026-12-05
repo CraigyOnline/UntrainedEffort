@@ -1,4 +1,5 @@
 import type { Routine } from "@/lib/db";
+import { COMFORTABLE_STEP_KG, describeUnlock, stepHint } from "@/lib/equipmentHints";
 import {
   describePlan,
   getEquipment,
@@ -18,6 +19,8 @@ export interface LoadAdvice {
   /** Other dumbbell exercises currently at the same weight, so they sit on
    *  the same pair and will feel the change too. */
   sharedWith: string[];
+  /** For a big jump up: what would allow a smaller step. */
+  unlockNotes: string[];
 }
 
 function plateList(plates: number[]): string {
@@ -62,5 +65,11 @@ export function adviceForSuggestion(
       names.add(getExercise(e.exerciseId)?.name ?? e.exerciseId);
     }
   }
-  return { pairName: pair.name, instruction, sharedWith: [...names].sort() };
+  const bigJump =
+    suggestion.kind === "add-weight" &&
+    suggestion.proposedWeight - suggestion.currentWeight > COMFORTABLE_STEP_KG + 1e-6;
+  const unlockNotes = bigJump
+    ? (stepHint(equipment, pair.id)?.options ?? []).map(describeUnlock)
+    : [];
+  return { pairName: pair.name, instruction, sharedWith: [...names].sort(), unlockNotes };
 }

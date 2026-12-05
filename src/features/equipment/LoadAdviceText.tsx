@@ -11,6 +11,11 @@ export function LoadAdviceText({ advice }: { advice: LoadAdvice | null }) {
           Same dumbbells as {advice.sharedWith.join(", ")}, which will be heavier or lighter too.
         </p>
       )}
+      {advice.unlockNotes.length > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          That is a big jump. {advice.unlockNotes.join(" ")}
+        </p>
+      )}
     </>
   );
 }
