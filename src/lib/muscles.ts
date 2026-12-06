@@ -283,6 +283,23 @@ export function computeMuscleActivityByPeriod(
 export function computeAggregateMuscleIntensity(
   workouts: Workout[],
 ): Partial<Record<MuscleGroup, number>> {
+  const totals = computeMuscleScores(workouts);
+  const max = Math.max(1, ...Object.values(totals));
+  const normalized: Partial<Record<MuscleGroup, number>> = {};
+  for (const k of Object.keys(totals) as MuscleGroup[]) {
+    normalized[k] = (totals[k] ?? 0) / max;
+  }
+  return normalized;
+}
+
+/**
+ * Raw, un-normalised weighted set count per muscle across the given
+ * workouts: completed sets count fully for the primary muscle and half for
+ * secondary muscles. "Cardio" is never a key. This is the figure
+ * computeAggregateMuscleIntensity scales to 0..1, exposed so two windows
+ * can be compared on the same scale (see lib/overviewProgress.ts).
+ */
+export function computeMuscleScores(workouts: Workout[]): Partial<Record<MuscleGroup, number>> {
   const totals: Partial<Record<MuscleGroup, number>> = {};
 
   for (const w of workouts) {
@@ -299,10 +316,5 @@ export function computeAggregateMuscleIntensity(
     }
   }
 
-  const max = Math.max(1, ...Object.values(totals));
-  const normalized: Partial<Record<MuscleGroup, number>> = {};
-  for (const k of Object.keys(totals) as MuscleGroup[]) {
-    normalized[k] = (totals[k] ?? 0) / max;
-  }
-  return normalized;
+  return totals;
 }
