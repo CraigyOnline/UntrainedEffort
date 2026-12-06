@@ -384,7 +384,7 @@ export const EXERCISE_STATUS_COPY: Record<
   { icon: string; label: string; tone: string }
 > = {
   "needs-more-data": { icon: "•", label: "Needs more data", tone: "text-muted-foreground" },
-  improving: { icon: "↗", label: "Improving", tone: "text-primary" },
+  improving: { icon: "↗", label: "Improving", tone: "text-success" },
   declining: { icon: "↘", label: "Lower than last time", tone: "text-muted-foreground" },
   plateauing: { icon: "⏸", label: "Plateauing", tone: "text-muted-foreground" },
   stable: { icon: "→", label: "Stable", tone: "text-muted-foreground" },

@@ -108,14 +108,13 @@ function useElementWidth(): [number, React.RefObject<HTMLDivElement | null>] {
 const REST_OPACITY = 0.08; // untrained/no-data region — a faint outline only, never mistaken for "worked"
 const DIMMED_MULTIPLIER = 0.35; // applied when a different muscle is selected
 
-// The app's one established accent colour (nav active state, progress bars,
-// "current best" text, etc. — see --primary in styles.css) doubles as the
-// muscle-map "heat" colour. Referencing the CSS variable directly, rather
-// than a hardcoded hex, keeps this in lockstep with the rest of the theme
-// if it's ever retuned. A plain grey fill read as muddy/indistinct against
+// The strength category colour (--strength in styles.css; also the heatmap's
+// Strength days) is the muscle-map "heat" colour. Referencing the CSS
+// variable directly, rather than a hardcoded hex, keeps this in lockstep
+// with the rest of the theme if it's ever retuned. A plain grey fill read as muddy/indistinct against
 // the app's near-black background regardless of opacity — a colour with
 // real hue, not just lightness, is what actually reads at low opacity.
-const MUSCLE_COLOR = "var(--primary)";
+const MUSCLE_COLOR = "var(--strength)";
 
 // Body-outline colour, drawn beneath the muscle overlay. See
 // --muscle-silhouette in styles.css for why this is a dedicated token
@@ -131,7 +130,7 @@ const SILHOUETTE_COLOR = "var(--muscle-silhouette)";
 // worked" and "worked a lot", and only the top tier gets the glow.
 //
 // Each tier also shifts lightness/chroma (not just fill-opacity) up the
-// same hue as --primary. Opacity alone, blended onto the app's near-black
+// same hue as --strength. Opacity alone, blended onto the app's near-black
 // background, compresses perceptually — two adjacent alpha values read as
 // "similarly faint" even when the numbers are meaningfully different,
 // which is exactly the range most real workout data lands in. Pairing the
@@ -146,7 +145,7 @@ const INTENSITY_TIERS: { upTo: number; opacity: number; color: string; glow: boo
 ];
 
 // Glow uses the max tier's own (brighter) colour rather than the base
-// --primary, so the glow reads as an extension of the max-tier fill
+// --strength, so the glow reads as an extension of the max-tier fill
 // instead of a slightly duller colour haloing a brighter one.
 const GLOW_FILTER = `drop-shadow(0 0 6px ${INTENSITY_TIERS[INTENSITY_TIERS.length - 1].color})`;
 
@@ -158,7 +157,7 @@ function regionStyle(
   if (v <= 0)
     return {
       opacity: dimmed ? REST_OPACITY * DIMMED_MULTIPLIER : REST_OPACITY,
-      // No colour override at rest — inherits the baseline --primary fill
+      // No colour override at rest — inherits the baseline --strength fill
       // `prepareSvg` bakes onto the root <g>, same as before this change.
       color: null,
       glow: false,

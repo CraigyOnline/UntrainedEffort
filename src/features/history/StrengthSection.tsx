@@ -94,7 +94,7 @@ function TrendLine({
   flatLabel: string;
 }) {
   if (trend === "up") {
-    return <p className="mt-1 text-base font-bold text-primary">↑ {upLabel}</p>;
+    return <p className="mt-1 text-base font-bold text-success">↑ {upLabel}</p>;
   }
   if (trend === "down") {
     return <p className="mt-1 text-base font-bold text-muted-foreground">↓ {downLabel}</p>;
@@ -428,7 +428,7 @@ export function StrengthSection({ workouts }: { workouts: Workout[] }) {
                   </div>
                   <div className="h-2 w-full rounded-full bg-secondary">
                     <div
-                      className="h-full bg-primary transition-all"
+                      className="h-full bg-strength transition-all"
                       style={{ width: `${value}%` }}
                     />
                   </div>

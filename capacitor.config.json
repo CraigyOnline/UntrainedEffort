@@ -11,7 +11,7 @@
     },
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#0f1419",
+      "backgroundColor": "#0a1026",
       "androidScaleType": "CENTER_CROP"
     }
   }

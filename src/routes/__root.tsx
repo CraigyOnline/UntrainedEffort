@@ -80,7 +80,7 @@ export const Route = createRootRoute({
         content:
           "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
       },
-      { name: "theme-color", content: "#0f1419" },
+      { name: "theme-color", content: "#0a1026" },
       { title: "UntrainedEffort — Workout Tracker" },
       {
         name: "description",

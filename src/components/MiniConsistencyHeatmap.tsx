@@ -105,7 +105,7 @@ export function MiniConsistencyHeatmap({ trainedDays, weeks = 8 }: MiniConsisten
                   backgroundColor: d.isFuture
                     ? "var(--color-border)"
                     : d.trained
-                      ? "var(--color-primary)"
+                      ? "var(--color-strength)"
                       : "var(--color-secondary)",
                   opacity: d.isFuture ? 0.4 : 1,
                   boxShadow: d.isToday ? "0 0 0 1px var(--color-primary)" : undefined,

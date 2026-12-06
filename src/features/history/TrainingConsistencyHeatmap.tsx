@@ -330,7 +330,7 @@ export function TrainingConsistencyHeatmap({ workouts }: TrainingConsistencyHeat
                               ? "bg-cardio active:scale-90"
                               : day.mode === "mixed"
                                 ? "bg-mixed ring-1 ring-primary-foreground/70 active:scale-90"
-                                : "bg-primary active:scale-90"
+                                : "bg-strength active:scale-90"
                     }`}
                   />
                 ))}
@@ -376,7 +376,7 @@ export function TrainingConsistencyHeatmap({ workouts }: TrainingConsistencyHeat
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Strength
+          <span className="h-2.5 w-2.5 rounded-sm bg-strength" /> Strength
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-cardio" /> Cardio

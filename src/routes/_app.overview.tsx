@@ -452,7 +452,7 @@ function OverviewPage() {
                   <span className="w-20 shrink-0 text-muted-foreground">{muscle}</span>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
                     <div
-                      className="h-full rounded-full bg-primary"
+                      className="h-full rounded-full bg-strength"
                       style={{ width: `${Math.round(value * 100)}%` }}
                     />
                   </div>

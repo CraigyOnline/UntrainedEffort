@@ -205,7 +205,7 @@ export function WeeklySummary({ workouts }: WeeklySummaryProps) {
                 className="flex items-baseline justify-between gap-2 rounded-2xl bg-card p-3"
               >
                 <p className="min-w-0 truncate text-sm font-medium">{lift.exerciseName}</p>
-                <p className="shrink-0 text-xs" style={{ color: "var(--color-primary)" }}>
+                <p className="shrink-0 text-xs" style={{ color: "var(--color-success)" }}>
                   {formatWeight(lift.from.weight, weightUnit)} × {lift.from.reps} →{" "}
                   {formatWeight(lift.to.weight, weightUnit)} × {lift.to.reps}
                 </p>
@@ -227,7 +227,7 @@ export function WeeklySummary({ workouts }: WeeklySummaryProps) {
                   <p className="min-w-0 truncate text-sm font-medium">
                     {getExercise(suggestion.exerciseId)?.name ?? suggestion.exerciseId}
                   </p>
-                  <p className="shrink-0 text-xs" style={{ color: "var(--color-primary)" }}>
+                  <p className="shrink-0 text-xs" style={{ color: "var(--color-success)" }}>
                     {formatWeight(suggestion.currentWeight, weightUnit)} →{" "}
                     {formatWeight(suggestion.proposedWeight, weightUnit)}
                   </p>
